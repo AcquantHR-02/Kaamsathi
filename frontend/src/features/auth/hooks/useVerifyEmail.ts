@@ -4,10 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { App } from "antd";
 import { ROUTES } from "@/config/constants";
-import { getErrorCode, parseApiError } from "@/lib/parseApiError";
+import { getErrorCode, getErrorDetails, parseApiError } from "@/lib/parseApiError";
 import { useResendOtpMutation, useVerifyEmailMutation } from "../api/authApi";
 import { AUTH_ERROR, OTP_RESEND_SECONDS } from "../types/auth.types";
 import { useCountdown } from "./useCountdown";
+
+/**
+ * Wrong code → the backend says how many tries the code has left (template AuthStates). No `triesLeft`
+ * (unknown email / expired code) → undefined, so the backend's own message is shown.
+ */
+function otpErrorText(err: unknown): string | undefined {
+  const triesLeft = getErrorDetails(err)?.triesLeft;
+  if (getErrorCode(err) !== AUTH_ERROR.INVALID_OTP || typeof triesLeft !== "number") return undefined;
+  if (triesLeft === 0)
+    return "That was the last try, so this code no longer works. Use “Resend code” to get a new one.";
+  return `The code is wrong. You have ${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left.`;
+}
 
 /**
  * Register step 2: check the 6-digit code, resend it, count down to the next resend.
@@ -39,7 +51,7 @@ export function useVerifyEmail(email: string, sendOnStart: boolean) {
         goToLogin("This email is already confirmed. Sign in to continue.");
         return true;
       }
-      setError(parseApiError(err, "Couldn't check the code. Try again."));
+      setError(otpErrorText(err) ?? parseApiError(err, "Couldn't check the code. Try again."));
       return false;
     }
   };

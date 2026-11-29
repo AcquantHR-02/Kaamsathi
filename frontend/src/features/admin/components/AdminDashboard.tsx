@@ -72,7 +72,7 @@ function Stats() {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${s(16)};
+  gap: ${s(12)};
 `;
 
 const Tiles = styled.div`

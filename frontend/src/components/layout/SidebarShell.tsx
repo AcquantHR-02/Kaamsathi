@@ -11,10 +11,12 @@ import BrandMark from "@/components/ui/BrandMark";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import type { NavItem } from "@/config/navigation";
 import AccountMenu, { Avatar, Email, initials } from "./AccountMenu";
+import TopBar from "./TopBar";
 import type { CurrentUser } from "@/types";
 
 // Employer + admin shell (templates 03-company/EmployerDashboard, 11-admin/AdminDashboard):
-// sidebar with logo, nav and the signed-in user. Below 1024px: top bar + the same sidebar in a drawer.
+// sidebar with logo + nav, and a desktop TopBar (breadcrumb, theme, bell, account). Below 1024px: mobile bar +
+// the same sidebar in a drawer (with the account block, since the TopBar is hidden there).
 
 type SidebarShellProps = {
   /** Accessible name of the nav ("Employer", "Admin"). */
@@ -63,6 +65,7 @@ export default function SidebarShell({ label, items, user, children }: SidebarSh
           collapsed={collapsed}
           onToggleCollapsed={toggleCollapsed}
           onNavigate={closeDrawer}
+          showAccount={false}
         />
       </Aside>
 
@@ -84,12 +87,10 @@ export default function SidebarShell({ label, items, user, children }: SidebarSh
         <SidebarBody label={label} items={visible} user={user} collapsed={false} onNavigate={closeDrawer} />
       </Drawer>
 
-      <Main>
-        <Corner>
-          <ThemeToggle />
-        </Corner>
-        {children}
-      </Main>
+      <Column>
+        <TopBar area={label} items={visible} user={user} />
+        <Main>{children}</Main>
+      </Column>
     </Layout>
   );
 }
@@ -103,9 +104,19 @@ type SidebarBodyProps = {
   /** Desktop only (the mobile drawer is always full width). */
   onToggleCollapsed?: () => void;
   onNavigate: () => void;
+  /** Off on desktop: the TopBar has the account menu there. */
+  showAccount?: boolean;
 };
 
-function SidebarBody({ label, items, user, collapsed, onToggleCollapsed, onNavigate }: SidebarBodyProps) {
+function SidebarBody({
+  label,
+  items,
+  user,
+  collapsed,
+  onToggleCollapsed,
+  onNavigate,
+  showAccount = true,
+}: SidebarBodyProps) {
   const pathname = usePathname();
   const home = items[0].href;
   // Home matches exactly; other links also stay active on their sub-pages (/employer/jobs/123).
@@ -166,14 +177,16 @@ function SidebarBody({ label, items, user, collapsed, onToggleCollapsed, onNavig
         })}
       </Nav>
 
-      <UserBlock>
-        <AccountMenu user={user} placement={collapsed ? "topLeft" : "top"}>
-          <ProfileButton type="button" aria-label="Account menu" $collapsed={collapsed}>
-            <Avatar aria-hidden>{initials(user)}</Avatar>
-            {!collapsed && <Email>{user.email}</Email>}
-          </ProfileButton>
-        </AccountMenu>
-      </UserBlock>
+      {showAccount && (
+        <UserBlock>
+          <AccountMenu user={user} placement={collapsed ? "topLeft" : "top"}>
+            <ProfileButton type="button" aria-label="Account menu" $collapsed={collapsed}>
+              <Avatar aria-hidden>{initials(user)}</Avatar>
+              {!collapsed && <Email>{user.fullName ?? user.email}</Email>}
+            </ProfileButton>
+          </AccountMenu>
+        </UserBlock>
+      )}
     </SideInner>
   );
 }
@@ -435,26 +448,24 @@ const MobileBar = styled.header`
   }
 `;
 
+/* TopBar + page: the bar stays on top while the page scrolls. */
+const Column = styled.div`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+`;
+
 const Main = styled.main`
   position: relative;
   flex: 1;
   min-width: 0;
-  padding: ${s(20)} ${s(32)} ${s(24)};
+  padding: ${s(16)} ${s(28)} ${s(16)};
   display: flex;
   flex-direction: column;
-  gap: ${s(16)};
+  gap: ${s(12)};
 
   @media (max-width: 1023px) {
     padding: ${s(16)} ${s(16)} ${s(32)};
-  }
-`;
-
-const Corner = styled.div`
-  position: absolute;
-  top: ${s(24)};
-  right: ${s(32)};
-
-  @media (max-width: 1023px) {
-    display: none;
   }
 `;

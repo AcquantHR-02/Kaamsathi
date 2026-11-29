@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { App, Button, Drawer, Skeleton } from "antd";
-import { Plus } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { App, Button, Drawer, Input, Skeleton } from "antd";
+import { Plus, Search } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
-import DataTable, { TableScroll } from "@/components/ui/DataTable";
+import DataTable, { FillerRows, rowOpenProps, TableScroll } from "@/components/ui/DataTable";
 import ErrorState from "@/components/ui/ErrorState";
 import Pager from "@/components/ui/Pager";
+import RowAction from "@/components/ui/RowAction";
 import StatusBadge from "@/components/ui/StatusBadge";
+import TabStrip, { type TabItem } from "@/components/ui/TabStrip";
+import Toolbar from "@/components/ui/Toolbar";
 import { formatCount, formatRupees } from "@/lib/format";
 import { parseApiError } from "@/lib/parseApiError";
 import { usePagedList } from "@/lib/usePagedList";
@@ -20,33 +23,92 @@ import PlanForm from "./PlanForm";
 const PAGE_SIZE = 10;
 
 type Panel = { open: boolean; plan: Plan | null };
+type PlanView = "all" | "visible" | "hidden";
 
 /** Admin plans (template 08-payment/AdminPlans): full-width table; create / edit slide in from the right
  *  (user asked for a drawer instead of the template's side card, which squeezed the table). */
 export default function AdminPlans() {
+  const { modal } = App.useApp();
   const { data, error, isLoading, refetch } = useAdminPlansQuery();
-  const pager = usePagedList(data, PAGE_SIZE);
+  const [view, setView] = useState<PlanView>("all");
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const shown = data?.filter(
+    (p) => (view === "all" || p.active === (view === "visible")) && (!needle || p.name.toLowerCase().includes(needle)),
+  );
+  const pager = usePagedList(shown, PAGE_SIZE);
   const [panel, setPanel] = useState<Panel>({ open: false, plan: null });
   // Bumped on every open so the form always starts fresh (also when reopening the same plan).
   const [formKey, setFormKey] = useState(0);
+  // Ref, not state: only read when closing, and the form reports it on every keystroke.
+  const dirty = useRef(false);
+
+  const tabs: TabItem<PlanView>[] = [
+    { key: "all", label: "All", count: data?.length },
+    { key: "visible", label: "Visible", count: data?.filter((p) => p.active).length },
+    { key: "hidden", label: "Hidden", count: data?.filter((p) => !p.active).length },
+  ];
 
   const openPanel = (plan: Plan | null) => {
+    dirty.current = false;
     setFormKey((k) => k + 1);
     setPanel({ open: true, plan });
   };
   // Keep `plan` while closing so the title doesn't flip during the slide-out.
   const closePanel = () => setPanel((p) => ({ ...p, open: false }));
+  const askClose = () => {
+    if (!dirty.current) return closePanel();
+    modal.confirm({
+      title: "Discard your changes?",
+      content: "What you typed in this plan will be lost.",
+      okText: "Discard",
+      okButtonProps: { danger: true },
+      cancelText: "Keep editing",
+      onOk: closePanel,
+    });
+  };
+  const onDirtyChange = useCallback((d: boolean) => {
+    dirty.current = d;
+  }, []);
   const title = panel.plan ? `Edit ${panel.plan.name}` : "Create a plan";
+  const filtering = view !== "all" || !!needle;
 
   return (
     <Page>
       <PageHeader
         title="Plans"
-        subtitle="Companies see active plans, cheapest first. Editing a plan never changes subscriptions already bought."
+        subtitle="Companies see active plans, cheapest first. Edits never change bought subscriptions. The free tier (5 posts, 1 recruiter) is built in."
         actions={
           <Button type="primary" icon={<Plus size={16} />} onClick={() => openPanel(null)}>
             New plan
           </Button>
+        }
+      />
+
+      <Toolbar
+        start={
+          <TabStrip
+            label="Show plans"
+            items={tabs}
+            value={view}
+            onChange={(v) => {
+              setView(v);
+              pager.setPage(0);
+            }}
+          />
+        }
+        end={
+          <Input
+            allowClear
+            prefix={<Search size={16} aria-hidden />}
+            placeholder="Search plans"
+            aria-label="Search plans"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              pager.setPage(0);
+            }}
+          />
         }
       />
 
@@ -58,6 +120,15 @@ export default function AdminPlans() {
         ) : (
           <TableScroll>
             <PlansTable aria-label="Plans" aria-busy={isLoading}>
+              <colgroup>
+                <col style={{ width: "20%" }} />
+                <col style={{ width: "11%" }} />
+                <col style={{ width: "11%" }} />
+                <col style={{ width: "10%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "20%" }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col">Plan</th>
@@ -71,16 +142,27 @@ export default function AdminPlans() {
               </thead>
               <tbody>
                 {isLoading ? (
-                  Array.from({ length: 3 }, (_, i) => (
+                  Array.from({ length: PAGE_SIZE }, (_, i) => (
                     <tr key={i}>
                       <td colSpan={7}>
                         <Skeleton.Input active size="small" block />
                       </td>
                     </tr>
                   ))
-                ) : !data?.length ? (
+                ) : !shown?.length ? (
                   <tr>
-                    <EmptyCell colSpan={7}>No plans yet — create the first one.</EmptyCell>
+                    <EmptyCell colSpan={7}>
+                      {filtering ? (
+                        "No plans match. Try another tab or search."
+                      ) : (
+                        <>
+                          No plans yet. Companies can only use the free tier until you add one.
+                          <Button type="link" onClick={() => openPanel(null)}>
+                            Create the first plan
+                          </Button>
+                        </>
+                      )}
+                    </EmptyCell>
                   </tr>
                 ) : (
                   pager.pageItems!.map((plan) => (
@@ -92,6 +174,7 @@ export default function AdminPlans() {
                     />
                   ))
                 )}
+                {!!pager.pageItems?.length && <FillerRows count={PAGE_SIZE - pager.pageItems.length} colSpan={7} />}
               </tbody>
             </PlansTable>
           </TableScroll>
@@ -101,19 +184,26 @@ export default function AdminPlans() {
             <Pager page={pager.page} size={pager.size} totalItems={pager.totalItems} onChange={pager.setPage} />
           </Footer>
         )}
-        <Note>The free tier (5 lifetime posts, 1 recruiter) is built in and isn&apos;t a plan here.</Note>
       </Card>
 
       <Drawer
         open={panel.open}
-        onClose={closePanel}
+        onClose={askClose}
         title={title}
         placement="right"
         size={440}
         destroyOnHidden
         rootClassName="ks-plan-drawer"
       >
-        <PlanForm key={formKey} title={title} plan={panel.plan} plans={data ?? []} onDone={closePanel} />
+        <PlanForm
+          key={formKey}
+          title={title}
+          plan={panel.plan}
+          plans={data ?? []}
+          onDone={closePanel}
+          onCancel={askClose}
+          onDirtyChange={onDirtyChange}
+        />
       </Drawer>
     </Page>
   );
@@ -136,7 +226,11 @@ function PlanRow({ plan, isEditing, onEdit }: PlanRowProps) {
   };
 
   return (
-    <Row $editing={isEditing} $hidden={!plan.active}>
+    <Row
+      $editing={isEditing}
+      $hidden={!plan.active}
+      {...rowOpenProps(() => !isEditing && onEdit(), `Open ${plan.name}`)}
+    >
       <td>
         <Name>{plan.name}</Name>
       </td>
@@ -147,18 +241,17 @@ function PlanRow({ plan, isEditing, onEdit }: PlanRowProps) {
       <td>{plan.active ? <StatusBadge tone="ok">● Visible</StatusBadge> : <StatusBadge>— Hidden</StatusBadge>}</td>
       <td>
         <Actions>
-          <Button size="small" onClick={onEdit} disabled={isEditing} aria-label={`Edit ${plan.name}`}>
+          <RowAction onClick={onEdit} disabled={isEditing} aria-label={`Edit ${plan.name}`}>
             Edit
-          </Button>
-          <Button
-            size="small"
-            type="text"
+          </RowAction>
+          <RowAction
+            quiet
             loading={isLoading}
             onClick={toggle}
             aria-label={`${plan.active ? "Hide" : "Show"} ${plan.name}`}
           >
             {plan.active ? "Hide" : "Show"}
-          </Button>
+          </RowAction>
         </Actions>
       </td>
     </Row>
@@ -168,7 +261,7 @@ function PlanRow({ plan, isEditing, onEdit }: PlanRowProps) {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${s(16)};
+  gap: ${s(12)};
 `;
 
 const Card = styled.section`
@@ -181,6 +274,9 @@ const Card = styled.section`
 
 /* 7 columns: tighter cells and 2-line headers ("Recruiter / seats") keep Actions on screen. */
 const PlansTable = styled(DataTable)`
+  /* Fixed % columns: below this width TableScroll scrolls sideways instead of squeezing them. */
+  min-width: 860px;
+
   && th,
   && td {
     padding-inline: ${s(12)};
@@ -224,13 +320,4 @@ const EmptyCell = styled.td`
     text-align: center;
     color: var(--muted);
   }
-`;
-
-const Note = styled.p`
-  margin: 0;
-  padding: ${s(10)} ${s(16)};
-  border-top: 1px solid var(--line);
-  font-size: ${s(13)};
-  line-height: ${s(18)};
-  color: var(--muted);
 `;

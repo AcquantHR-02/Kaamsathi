@@ -1,22 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Button, Drawer, Input, Skeleton } from "antd";
-import { Search, UserPlus } from "lucide-react";
+import { App, Avatar, Button, Drawer, Input, type InputRef, Skeleton } from "antd";
+import { Copy, Search, UserPlus } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
-import DataTable, { TableScroll } from "@/components/ui/DataTable";
+import DataTable, { FillerRows, rowOpenProps, TableScroll } from "@/components/ui/DataTable";
 import ErrorState from "@/components/ui/ErrorState";
 import HoverSelect from "@/components/ui/HoverSelect";
+import Toolbar from "@/components/ui/Toolbar";
 import Pager from "@/components/ui/Pager";
 import StatusBadge from "@/components/ui/StatusBadge";
+import TabStrip from "@/components/ui/TabStrip";
 import { useAuth } from "@/features/auth";
-import { formatDate } from "@/lib/format";
+import { formatCount, formatDate } from "@/lib/format";
+import { initials } from "@/lib/initials";
 import { s } from "@/styles/scale";
-import { useAdminsQuery, useUsersQuery } from "../api/adminApi";
-import type { AdminUser } from "../types/admin.types";
-import { isRole, isUserStatus, USER_ROLE_LABEL, USER_STATUS } from "../utils/userLabels";
+import type { Role } from "@/types";
+import { useAdminsQuery, useDashboardQuery, useUsersQuery } from "../api/adminApi";
+import type { AdminUser, Dashboard } from "../types/admin.types";
+import { isRole, isUserStatus, USER_ROLE_LABEL, USER_ROLE_TONE, USER_STATUS } from "../utils/userLabels";
 import AdminsPanel from "./AdminsPanel";
 import UserDetailDrawer from "./UserDetailDrawer";
 import UserActions from "./UserActions";
@@ -24,13 +28,15 @@ import UserActions from "./UserActions";
 const PAGE_SIZE = 10;
 const SEARCH_DELAY_MS = 300;
 
-const ROLE_OPTIONS = [
-  { value: "", label: "All roles" },
-  ...Object.entries(USER_ROLE_LABEL).map(([value, label]) => ({ value, label })),
-];
-const STATUS_OPTIONS = [
-  { value: "", label: "All statuses" },
-  ...Object.entries(USER_STATUS).map(([value, { label }]) => ({ value, label })),
+type RoleTab = Role | "ALL";
+
+/** Tab label (plural) + where its count lives in the dashboard reply. */
+const ROLE_TABS: { key: RoleTab; label: string; count: (u: Dashboard["users"]) => number }[] = [
+  { key: "ALL", label: "All", count: (u) => u.seekers + u.companyOwners + u.recruiters + u.admins },
+  { key: "SEEKER", label: "Seekers", count: (u) => u.seekers },
+  { key: "COMPANY_OWNER", label: "Owners", count: (u) => u.companyOwners },
+  { key: "RECRUITER", label: "Recruiters", count: (u) => u.recruiters },
+  { key: "ADMIN", label: "Admins", count: (u) => u.admins },
 ];
 
 /** Admin users (template 02-users/AdminUsers). Filters + page live in the URL. */
@@ -39,6 +45,7 @@ export default function AdminUsers() {
   const pathname = usePathname();
   const params = useSearchParams();
   const { user: me } = useAuth();
+  const { message } = App.useApp();
   // Snapshot of the clicked row; the live row (after suspend etc.) wins while it's still on the page.
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -58,6 +65,16 @@ export default function AdminUsers() {
     size: PAGE_SIZE,
   });
   const { data: admins } = useAdminsQuery();
+  // Whole-system totals (not narrowed by search/status); refreshed by every user mutation via the "Dashboard" tag.
+  const { data: dashboard } = useDashboardQuery();
+  const totals = dashboard?.users;
+  const statusOptions = [
+    { value: "", label: "All statuses" },
+    ...Object.entries(USER_STATUS).map(([value, { label }]) => ({
+      value,
+      label: value === "SUSPENDED" && totals ? `${label} · ${formatCount(totals.suspended)}` : label,
+    })),
+  ];
   // Backend flag (not list order) says who the main admin is.
   const isMainAdmin = !!me && !!admins?.some((a) => a.id === me.id && a.mainAdmin);
 
@@ -74,12 +91,35 @@ export default function AdminUsers() {
 
   // Typing is local; the URL (and the request) follows after a short pause.
   const [search, setSearch] = useState(q);
+  const searchRef = useRef<InputRef>(null);
+
+  // "/" jumps to search from anywhere on the page (GitHub / Gmail habit), unless the admin is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || el.closest("input, textarea, [contenteditable=true]")) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   useEffect(() => {
     if (search.trim() === q) return;
     const timer = setTimeout(() => update({ q: search.trim() }), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the typed text should restart the timer
   }, [search]);
+
+  const copyEmail = async (email: string) => {
+    try {
+      await navigator.clipboard.writeText(email);
+      message.success("Email copied");
+    } catch {
+      message.error("Couldn't copy. Select the email instead.");
+    }
+  };
 
   const lockedReason = (target: AdminUser) => {
     if (target.id === me?.id) return "—"; // own row: marked ME next to the email, nothing to do here
@@ -89,6 +129,10 @@ export default function AdminUsers() {
   };
 
   const filtered = !!(q || role || status);
+  const clearFilters = () => {
+    setSearch("");
+    update({ q: undefined, role: undefined, status: undefined });
+  };
   const [adminsOpen, setAdminsOpen] = useState(false);
 
   const rows = data?.items;
@@ -107,7 +151,12 @@ export default function AdminUsers() {
     <Page>
       <PageHeader
         title="Users"
-        subtitle="Search, suspend or remove accounts. Suspending signs the person out at once."
+        subtitle={
+          <>
+            Search, suspend or remove accounts. Suspending signs the person out at once.
+            {!!totals?.newThisWeek && <NewThisWeek>+{formatCount(totals.newThisWeek)} new this week</NewThisWeek>}
+          </>
+        }
         actions={
           <Button type="primary" icon={<UserPlus size={16} />} onClick={() => setAdminsOpen(true)}>
             Add admin
@@ -115,28 +164,45 @@ export default function AdminUsers() {
         }
       />
 
-      <Filters>
-        <Input
-          allowClear
-          prefix={<Search size={16} aria-hidden />}
-          placeholder="Search by email"
-          aria-label="Search by email"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <HoverSelect
-          aria-label="Role"
-          value={role ?? ""}
-          options={ROLE_OPTIONS}
-          onChange={(value) => update({ role: value })}
-        />
-        <HoverSelect
-          aria-label="Status"
-          value={status ?? ""}
-          options={STATUS_OPTIONS}
-          onChange={(value) => update({ status: value })}
-        />
-      </Filters>
+      <Toolbar
+        start={
+          <>
+            <TabStrip<RoleTab>
+              label="Role"
+              value={role ?? "ALL"}
+              items={ROLE_TABS.map((t) => ({ key: t.key, label: t.label, count: totals && t.count(totals) }))}
+              onChange={(key) => update({ role: key === "ALL" ? undefined : key })}
+            />
+            <HoverSelect
+              aria-label="Status"
+              value={status ?? ""}
+              options={statusOptions}
+              onChange={(value) => update({ status: value })}
+            />
+          </>
+        }
+        end={
+          <Input
+            ref={searchRef}
+            allowClear
+            prefix={<Search size={16} aria-hidden />}
+            // Always rendered: AntD remounts the input (losing focus) when a suffix appears / disappears.
+            suffix={
+              <Kbd aria-hidden="true" $hidden={!!search}>
+                /
+              </Kbd>
+            }
+            placeholder="Search by name or email"
+            aria-label="Search by name or email"
+            aria-keyshortcuts="/"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && search) setSearch("");
+            }}
+          />
+        }
+      />
 
       <Card>
         {error ? (
@@ -147,8 +213,17 @@ export default function AdminUsers() {
           <TableScroll>
             {/* Old page stays visible (dimmed) while the next one loads: no jump to skeletons. */}
             <Table aria-label="Users" aria-busy={isFetching} $stale={isFetching && !currentData}>
+              <colgroup>
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "31%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "10%" }} />
+              </colgroup>
               <thead>
                 <tr>
+                  <th scope="col">Name</th>
                   <th scope="col">Email</th>
                   <th scope="col">Role</th>
                   <th scope="col">Status</th>
@@ -158,25 +233,19 @@ export default function AdminUsers() {
               </thead>
               <tbody>
                 {isLoading ? (
-                  Array.from({ length: 6 }, (_, i) => (
+                  Array.from({ length: PAGE_SIZE }, (_, i) => (
                     <tr key={i}>
-                      <td colSpan={5}>
+                      <td colSpan={6}>
                         <Skeleton.Input active size="small" block />
                       </td>
                     </tr>
                   ))
                 ) : !rows?.length ? (
                   <tr>
-                    <EmptyCell colSpan={5}>
+                    <EmptyCell colSpan={6}>
                       {filtered ? "No users match these filters." : "No users yet."}
                       {filtered && (
-                        <Button
-                          type="link"
-                          onClick={() => {
-                            setSearch("");
-                            update({ q: undefined, role: undefined, status: undefined });
-                          }}
-                        >
+                        <Button type="link" onClick={clearFilters}>
                           Clear filters
                         </Button>
                       )}
@@ -184,21 +253,44 @@ export default function AdminUsers() {
                   </tr>
                 ) : (
                   rows.map((u) => (
-                    <tr key={u.id}>
+                    <tr key={u.id} {...rowOpenProps(() => openDetail(u), `Open ${u.fullName ?? u.email}`)}>
                       <td>
-                        <EmailCell>
-                          <Email type="button" onClick={() => openDetail(u)}>
-                            {u.email}
-                          </Email>
+                        <NameCell>
+                          <RowAvatar src={u.photoFileId ? `/api/users/${u.id}/photo` : undefined} alt="">
+                            {initials(u.fullName ?? u.email)}
+                          </RowAvatar>
+                          {/* Opens the details; old accounts without a name still get a clickable label. */}
+                          <NameButton
+                            type="button"
+                            title={u.fullName ?? undefined}
+                            aria-label={`View ${u.fullName ?? u.email}`}
+                            onClick={() => openDetail(u)}
+                          >
+                            {u.fullName ?? <Muted>No name yet</Muted>}
+                          </NameButton>
                           {u.id === me?.id && <Me>Me</Me>}
+                        </NameCell>
+                      </td>
+                      <EmailTd>
+                        <EmailCell>
+                          <EmailText title={u.email}>{u.email}</EmailText>
+                          <CopyButton
+                            type="button"
+                            aria-label={`Copy ${u.email}`}
+                            title="Copy email"
+                            onClick={() => copyEmail(u.email)}
+                          >
+                            <Copy aria-hidden="true" />
+                          </CopyButton>
                         </EmailCell>
-                        {u.company && <Company>{u.company.name}</Company>}
+                      </EmailTd>
+                      <td>
+                        <StatusBadge tone={USER_ROLE_TONE[u.role]}>{USER_ROLE_LABEL[u.role]}</StatusBadge>
                       </td>
                       <td>
-                        <StatusBadge tone={u.role === "ADMIN" ? "info" : "role"}>{USER_ROLE_LABEL[u.role]}</StatusBadge>
-                      </td>
-                      <td>
-                        <StatusBadge tone={USER_STATUS[u.status].tone}>{USER_STATUS[u.status].label}</StatusBadge>
+                        <StatusBadge variant="dot" tone={USER_STATUS[u.status].tone}>
+                          {USER_STATUS[u.status].label}
+                        </StatusBadge>
                       </td>
                       <Mono>{formatDate(u.createdAt)}</Mono>
                       <td>
@@ -207,6 +299,7 @@ export default function AdminUsers() {
                     </tr>
                   ))
                 )}
+                {!!rows?.length && <FillerRows count={PAGE_SIZE - rows.length} colSpan={6} />}
               </tbody>
             </Table>
           </TableScroll>
@@ -241,21 +334,7 @@ export default function AdminUsers() {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${s(16)};
-`;
-
-const Filters = styled.div`
-  display: grid;
-  grid-template-columns: minmax(${s(200)}, 2fr) minmax(${s(150)}, 1fr) minmax(${s(150)}, 1fr);
   gap: ${s(12)};
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr 1fr;
-
-    > :first-child {
-      grid-column: 1 / -1;
-    }
-  }
 `;
 
 const Card = styled.section`
@@ -276,6 +355,8 @@ const Pad = styled.div`
 `;
 
 const Table = styled(DataTable)<{ $stale: boolean }>`
+  /* Fixed % columns: below this width TableScroll scrolls sideways instead of squeezing them. */
+  min-width: 960px;
   opacity: ${({ $stale }) => ($stale ? 0.55 : 1)};
   transition: opacity var(--motion-fast) var(--motion-ease);
 
@@ -284,17 +365,16 @@ const Table = styled(DataTable)<{ $stale: boolean }>`
   }
 `;
 
-/* Email opens the detail drawer: a real button (keyboard + screen reader), styled as text. */
-const Company = styled.div`
-  font-size: ${s(12)};
-  line-height: ${s(16)};
-  color: var(--muted);
-`;
-
-const EmailCell = styled.span`
-  display: inline-flex;
+/* The name opens the detail drawer: a real button (keyboard + screen reader), styled as text. */
+const NameCell = styled.span`
+  display: flex;
   align-items: center;
   gap: ${s(8)};
+  min-width: 0;
+
+  > span {
+    flex: none;
+  }
 `;
 
 /* Small tag on the signed-in admin's own row. */
@@ -311,7 +391,90 @@ const Me = styled.span`
   border: 1px solid var(--line);
 `;
 
-const Email = styled.button`
+const RowAvatar = styled(Avatar)`
+  && {
+    flex: none;
+    width: ${s(26)};
+    height: ${s(26)};
+    line-height: ${s(26)};
+    font-size: ${s(11)};
+    font-weight: 700;
+    color: var(--brand-on-logo);
+    background: var(--brand-logo);
+    border: 0;
+  }
+`;
+
+const EmailTd = styled.td`
+  && {
+    text-align: center;
+  }
+`;
+
+const EmailCell = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${s(6)};
+  min-width: 0;
+
+  /* Copy icon only on row hover / keyboard focus, so ten icons don't add noise. */
+  tr:not(:hover) & > button:not(:focus-visible) {
+    opacity: 0;
+  }
+`;
+
+/* Plain text (the name opens the details); cut with "…" like the first column. */
+const EmailText = styled.span`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+`;
+
+const CopyButton = styled.button`
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: ${s(22)};
+  height: ${s(22)};
+  padding: 0;
+  border: 0;
+  border-radius: ${s(6)};
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    background var(--motion-fast) var(--motion-ease);
+
+  &:hover {
+    color: var(--ink);
+    background: var(--neut);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+
+  svg {
+    width: ${s(13)};
+    height: ${s(13)};
+  }
+`;
+
+const Muted = styled.span`
+  font-weight: 400;
+  color: var(--muted);
+`;
+
+const NameButton = styled.button`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
@@ -335,8 +498,39 @@ const Email = styled.button`
   }
 `;
 
-const Mono = styled.td`
+const Kbd = styled.kbd<{ $hidden: boolean }>`
+  display: ${({ $hidden }) => ($hidden ? "none" : "inline-block")};
+  min-width: ${s(20)};
+  padding: 0 ${s(5)};
+  border-radius: ${s(5)};
+  border: 1px solid var(--line);
+  background: var(--sunken);
   font-family: var(--font-mono);
+  font-size: ${s(11)};
+  line-height: ${s(18)};
+  text-align: center;
+  color: var(--muted);
+`;
+
+const NewThisWeek = styled.span`
+  margin-left: ${s(8)};
+  padding: 0 ${s(8)};
+  border-radius: 999px;
+  font-size: ${s(12)};
+  font-weight: 600;
+  color: var(--ok);
+  background: var(--okt);
+  border: 1px solid var(--okl);
+  white-space: nowrap;
+`;
+
+const Mono = styled.td`
+  && {
+    font-family: var(--font-mono);
+    font-size: ${s(13)};
+    line-height: ${s(20)};
+    color: var(--muted);
+  }
 `;
 
 const EmptyCell = styled.td`

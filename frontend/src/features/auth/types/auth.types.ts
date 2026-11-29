@@ -9,6 +9,7 @@ export interface LoginRequest {
 
 /** POST /api/auth/signup/seeker and /signup/company (same fields). */
 export interface SignupRequest {
+  fullName: string; // required, ≤ 100
   email: string; // required, valid email, ≤ 254
   password: string; // 8–72 characters
   consent: boolean; // must be true (DPDP)
@@ -44,8 +45,26 @@ export interface ResetPasswordRequest {
   newPassword: string; // 8–72 characters
 }
 
+/** GET /api/auth/reset-password/{token}: "p•••@gmail.com" (first letter + domain). */
+export interface ResetPreview {
+  maskedEmail: string;
+}
+
+/** GET /api/auth/invites/{token}. */
+export interface InvitePreview {
+  /** The invited email. */
+  email: string;
+  companyName: string;
+  /** Inviter's email; null if that account was deleted. */
+  invitedBy: string | null;
+  expiresAt: string;
+  /** true = a recruiter who left another company: ask only for their CURRENT password. */
+  existingAccount: boolean;
+}
+
 /** POST /api/auth/invites/accept: no email field, it comes from the invite. */
 export interface AcceptInviteRequest {
+  fullName?: string; // required (≤ 100) only for a new account
   token: string;
   password: string; // 8–72 characters
   consent: boolean; // must be true

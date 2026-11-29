@@ -15,11 +15,11 @@ export function useSignup(onCreated: (email: string) => void) {
   const [signup, { isLoading }] = useSignupMutation();
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async ({ kind, email, password, consent }: RegisterFormValues) => {
+  const handleSubmit = async ({ kind, fullName, email, password, consent }: RegisterFormValues) => {
     setError(null);
     const cleanEmail = email.trim();
     try {
-      await signup({ kind, body: { email: cleanEmail, password, consent } }).unwrap();
+      await signup({ kind, body: { fullName: fullName.trim(), email: cleanEmail, password, consent } }).unwrap();
       onCreated(cleanEmail);
     } catch (err) {
       setError(parseApiError(err, "Couldn't create your account. Try again.", SIGNUP_ERRORS));

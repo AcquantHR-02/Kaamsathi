@@ -84,15 +84,16 @@ function Tab({ kind, label, selected, onSelect }: TabProps) {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${s(16)};
+  gap: ${s(12)};
 `;
 
+// 3 + 28 + 3 + borders ≈ 36px: same height as the toolbar's search box.
 const Tabs = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: ${s(4)};
-  padding: ${s(4)};
-  border-radius: ${s(12)};
+  padding: ${s(3)};
+  border-radius: ${s(10)};
   background: var(--sunken);
   border: 1px solid var(--line);
 `;
@@ -100,8 +101,8 @@ const Tabs = styled.div`
 const TabButton = styled.button<{ $selected: boolean }>`
   position: relative;
   isolation: isolate;
-  height: ${s(36)};
-  padding: 0 ${s(16)};
+  height: ${s(28)};
+  padding: 0 ${s(14)};
   display: inline-flex;
   align-items: center;
   gap: ${s(8)};

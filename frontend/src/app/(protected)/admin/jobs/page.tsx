@@ -1,9 +1,14 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import PageHeader from "@/components/layout/PageHeader";
+import { AdminJobs } from "@/features/job";
 
 export const metadata: Metadata = { title: "Jobs" };
 
-// Placeholder so the sidebar link works; replaced by the real screen (Step 7).
-export default function JobsPage() {
-  return <PageHeader title="Jobs" subtitle="Coming soon." />;
+// Suspense: filters and page are read from the URL with useSearchParams.
+export default function AdminJobsPage() {
+  return (
+    <Suspense>
+      <AdminJobs />
+    </Suspense>
+  );
 }

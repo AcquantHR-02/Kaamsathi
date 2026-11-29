@@ -9,6 +9,6 @@ import { API_BASE_URL } from "@/config/constants";
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: fetchBaseQuery({ baseUrl: API_BASE_URL }),
-  tagTypes: ["Dashboard", "AuditLog", "Company", "Payment", "MasterData", "Plan", "User"],
+  tagTypes: ["Dashboard", "AuditLog", "Company", "Job", "Payment", "MasterData", "Plan", "User"],
   endpoints: () => ({}),
 });

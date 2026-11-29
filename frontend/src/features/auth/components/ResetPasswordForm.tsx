@@ -14,8 +14,7 @@ import AuthNotice from "./AuthNotice";
 import FormErrorAlert from "./FormErrorAlert";
 
 // Templates 01-auth/ForgotPassword--new-password.html + --done. Also the first-password page for
-// new admins (same emailed link). The template's "For priya.s***@…" line is left out: the token
-// doesn't tell us the email (backend gap).
+// new admins (same emailed link). "For p•••@gmail.com" comes from the link preview (masked by the backend).
 
 type ResetFields = { newPassword: string; repeatPassword: string };
 
@@ -23,7 +22,7 @@ const eye = (visible: boolean) => (visible ? <EyeOff size={18} /> : <Eye size={1
 
 export default function ResetPasswordForm({ token }: { token: string | null }) {
   const router = useRouter();
-  const { handleSubmit, isLoading, error, clearError, stage } = useResetPassword(token);
+  const { handleSubmit, isLoading, error, clearError, stage, maskedEmail } = useResetPassword(token);
 
   return (
     <AuthCard>
@@ -68,7 +67,15 @@ export default function ResetPasswordForm({ token }: { token: string | null }) {
             </Steps>
             <CardHeader>
               <CardTitle>Set a new password</CardTitle>
-              <Small>You&apos;ll be signed out on all other devices.</Small>
+              {/* Inline in the existing line (not a new row), so the card barely moves when the preview arrives. */}
+              <Small>
+                {maskedEmail && (
+                  <>
+                    For <b>{maskedEmail}</b> ·{" "}
+                  </>
+                )}
+                You&apos;ll be signed out on all other devices.
+              </Small>
             </CardHeader>
 
             <FormWrap>

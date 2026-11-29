@@ -10,6 +10,14 @@ export const USER_ROLE_LABEL: Record<Role, string> = {
   ADMIN: "Admin",
 };
 
+/** One colour per role, none of them a status colour (green / amber / red). */
+export const USER_ROLE_TONE: Record<Role, BadgeTone> = {
+  ADMIN: "slate",
+  COMPANY_OWNER: "role",
+  RECRUITER: "pink",
+  SEEKER: "indigo",
+};
+
 export const USER_STATUS: Record<UserStatus, { label: string; tone: BadgeTone }> = {
   ACTIVE: { label: "Active", tone: "ok" },
   UNVERIFIED: { label: "Unverified", tone: "warn" },

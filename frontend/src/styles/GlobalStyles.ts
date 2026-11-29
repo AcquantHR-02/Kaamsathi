@@ -51,6 +51,50 @@ export const GlobalStyles = createGlobalStyle`
   /* Side drawers (add / edit / details): never wider than a phone screen. */
   .ant-drawer-right .ant-drawer-content-wrapper { max-width: 100vw; }
 
+  /* Close (✕) on every drawer and popup (user): square outline badge, red border + red ✕, no fill;
+     hover adds a light red fill. Class doubled to win over AntD's own rules. */
+  .ant-drawer-close.ant-drawer-close,
+  .ant-modal-close.ant-modal-close {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--bad);
+    background: transparent;
+    color: var(--bad);
+    transition:
+      background var(--motion-fast) var(--motion-ease),
+      transform var(--motion-fast) var(--motion-ease);
+  }
+
+  .ant-drawer-close.ant-drawer-close:hover,
+  .ant-modal-close.ant-modal-close:hover {
+    background: var(--badt);
+    border-color: var(--bad);
+    color: var(--bad);
+  }
+
+  .ant-drawer-close.ant-drawer-close:active,
+  .ant-modal-close.ant-modal-close:active {
+    transform: scale(0.96);
+  }
+
+  .ant-drawer-close.ant-drawer-close:focus-visible,
+  .ant-modal-close.ant-modal-close:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .ant-modal-close.ant-modal-close .ant-modal-close-x {
+    display: inline-grid;
+    place-items: center;
+    width: auto;
+    height: auto;
+    color: inherit;
+  }
+
   body {
     min-height: 100dvh;
     background: var(--bg);

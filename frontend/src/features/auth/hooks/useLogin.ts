@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { getErrorCode, parseApiError } from "@/lib/parseApiError";
+import { getErrorCode, getErrorDetails, parseApiError } from "@/lib/parseApiError";
 import { useLoginMutation } from "../api/authApi";
 import { completeSignIn } from "../utils/completeSignIn";
 import { AUTH_ERROR, type LoginRequest } from "../types/auth.types";
@@ -29,7 +29,7 @@ function safeNext(): string | null {
 export function useLogin() {
   const [login, { isLoading }] = useLoginMutation();
   const [error, setError] = useState<string | null>(null);
-  const [problem, setProblem] = useState<{ kind: LoginProblem; email: string } | null>(null);
+  const [problem, setProblem] = useState<{ kind: LoginProblem; email: string; lockedUntil?: string } | null>(null);
   // Stays true until the page unloads, so the button doesn't flash back to "Sign in" before the reload.
   const [redirecting, setRedirecting] = useState(false);
 
@@ -42,8 +42,10 @@ export function useLogin() {
       completeSignIn(user, safeNext());
     } catch (err) {
       const kind = PROBLEMS[getErrorCode(err) ?? ""];
-      if (kind) setProblem({ kind, email: cleanEmail });
-      else setError(parseApiError(err, "Couldn't sign in. Try again.", LOGIN_ERRORS));
+      if (kind) {
+        const lockedUntil = getErrorDetails(err)?.lockedUntil;
+        setProblem({ kind, email: cleanEmail, lockedUntil: typeof lockedUntil === "string" ? lockedUntil : undefined });
+      } else setError(parseApiError(err, "Couldn't sign in. Try again.", LOGIN_ERRORS));
     }
   };
 

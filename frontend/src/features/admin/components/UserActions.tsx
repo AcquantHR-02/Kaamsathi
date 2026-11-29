@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { App, Button, Tooltip } from "antd";
-import { Trash2, UserX } from "lucide-react";
+import { Trash2, UserCheck, UserX } from "lucide-react";
 import styled from "styled-components";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { parseApiError } from "@/lib/parseApiError";
@@ -15,26 +15,32 @@ type UserActionsProps = {
   user: AdminUser;
   /** Why actions are off for this row ("You", "Main admin"…); undefined = allowed. */
   lockedReason?: string;
+  /** Text buttons (drawer footer, template AdminUserDetail) instead of the table's icon buttons. */
+  labelled?: boolean;
 };
 
+// Backend refuses to delete an owner who still owns a company (409): say so before the click.
+// ownsCompany is false once the company is CLOSED (backend #15), so Delete enables by itself.
+const DELETE_BLOCKED = "Owns a running company — transfer ownership or close the company first";
+
 /** Suspend (confirm) · Unsuspend (direct, it only gives access back) · Delete (confirm, permanent). */
-export default function UserActions({ user, lockedReason }: UserActionsProps) {
+export default function UserActions({ user, lockedReason, labelled = false }: UserActionsProps) {
   const { message } = App.useApp();
   const [setSuspended, suspending] = useSetUserSuspendedMutation();
   const [deleteUser, deleting] = useDeleteUserMutation();
   const [dialog, setDialog] = useState<"suspend" | "delete" | null>(null);
   const isSuspended = user.status === "SUSPENDED";
 
-  if (lockedReason) return <Locked>{lockedReason}</Locked>;
+  if (lockedReason) return labelled ? null : <Locked>{lockedReason}</Locked>;
 
   const changeSuspension = async (suspended: boolean) => {
     try {
       await setSuspended({ id: user.id, suspended }).unwrap();
       message.success(suspended ? `${user.email} suspended and signed out` : `${user.email} can sign in again`);
-      setDialog(null);
     } catch (err) {
-      setDialog(null);
       message.error(parseApiError(err, "Couldn't change this account. Try again."));
+    } finally {
+      setDialog(null);
     }
   };
 
@@ -42,42 +48,51 @@ export default function UserActions({ user, lockedReason }: UserActionsProps) {
     try {
       await deleteUser(user.id).unwrap();
       message.success(`${user.email} deleted`);
-      setDialog(null);
     } catch (err) {
       // e.g. "owns a company — transfer ownership first" comes from the backend as-is.
-      setDialog(null);
       message.error(parseApiError(err, "Couldn't delete this account. Try again."));
+    } finally {
+      setDialog(null);
     }
   };
 
+  const suspendProps = isSuspended
+    ? {
+        icon: <UserCheck aria-hidden />,
+        loading: suspending.isLoading,
+        onClick: () => changeSuspension(false),
+        "aria-label": `Unsuspend ${user.email}`,
+      }
+    : { icon: <UserX aria-hidden />, onClick: () => setDialog("suspend"), "aria-label": `Suspend ${user.email}` };
+  const deleteProps = {
+    icon: <Trash2 aria-hidden />,
+    disabled: user.ownsCompany,
+    onClick: () => setDialog("delete"),
+    "aria-label": `Delete ${user.email}`,
+  };
+
   return (
-    <Actions>
-      {isSuspended ? (
-        <Button
-          size="small"
-          loading={suspending.isLoading}
-          onClick={() => changeSuspension(false)}
-          aria-label={`Unsuspend ${user.email}`}
-        >
-          Unsuspend
-        </Button>
+    <Actions $labelled={labelled}>
+      {labelled ? (
+        <>
+          <Button {...suspendProps}>{isSuspended ? "Unsuspend" : "Suspend"}</Button>
+          <Tooltip title={user.ownsCompany ? DELETE_BLOCKED : undefined}>
+            <Button danger {...deleteProps}>
+              Delete
+            </Button>
+          </Tooltip>
+        </>
       ) : (
-        <Button size="small" onClick={() => setDialog("suspend")} aria-label={`Suspend ${user.email}`}>
-          Suspend
-        </Button>
+        <>
+          {/* Icon buttons keep the column narrow; the tooltip names the action, aria-label names it for screen readers. */}
+          <Tooltip title={isSuspended ? "Unsuspend" : "Suspend"}>
+            <IconButton size="small" $tone={isSuspended ? "ok" : "warn"} {...suspendProps} />
+          </Tooltip>
+          <Tooltip title={user.ownsCompany ? DELETE_BLOCKED : "Delete"}>
+            <IconButton size="small" $tone="bad" {...deleteProps} />
+          </Tooltip>
+        </>
       )}
-      {/* Backend refuses to delete an owner who still owns a company (409): say so before the click. */}
-      <Tooltip title={user.ownsCompany ? "Owns a company — transfer ownership first" : undefined}>
-        <Button
-          size="small"
-          danger
-          disabled={user.ownsCompany}
-          onClick={() => setDialog("delete")}
-          aria-label={`Delete ${user.email}`}
-        >
-          Delete
-        </Button>
-      </Tooltip>
 
       <ConfirmDialog
         open={dialog === "suspend"}
@@ -114,14 +129,32 @@ export default function UserActions({ user, lockedReason }: UserActionsProps) {
   );
 }
 
-const Actions = styled.span`
+const Actions = styled.span<{ $labelled: boolean }>`
   display: flex;
-  justify-content: center;
-  gap: ${s(6)};
+  justify-content: ${({ $labelled }) => ($labelled ? "flex-end" : "center")};
+  gap: ${({ $labelled }) => s($labelled ? 8 : 6)};
 
-  /* Suspend / Unsuspend share one width so the button pair doesn't shift between rows. */
-  > .ant-btn:first-child {
-    min-width: 100px; /* fits "Unsuspend" (button text is not scaled) */
+  /* Compact layout: drawer buttons match the 36px header buttons, not the 48px form height. */
+  ${({ $labelled }) => $labelled && `&& .ant-btn { height: ${s(36)}; padding-inline: ${s(14)}; }`}
+`;
+
+/* Square icon button; the icon takes the action's colour on hover / focus. */
+const IconButton = styled(Button)<{ $tone: "ok" | "warn" | "bad" }>`
+  && {
+    width: 26px;
+    padding: 0;
+    color: var(--muted);
+  }
+
+  && svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &&:not(:disabled):hover,
+  &&:not(:disabled):focus-visible {
+    color: ${({ $tone }) => `var(--${$tone})`};
+    border-color: ${({ $tone }) => `var(--${$tone})`};
   }
 `;
 

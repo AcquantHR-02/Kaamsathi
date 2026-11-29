@@ -10,6 +10,12 @@ export const EMAIL_RULES: Rule[] = [
   { max: 254, transform: (v?: string) => v?.trim(), message: "Email is too long." },
 ];
 
+/** Full name: backend fullName (@NotBlank, ≤ 100) on signup, invite accept and admin create. */
+export const FULL_NAME_RULES: Rule[] = [
+  { required: true, whitespace: true, message: "Enter your full name." },
+  { max: 100, transform: (v?: string) => v?.trim(), message: "Keep it under 100 characters." },
+];
+
 /** Sign in only checks the password is there; length rules belong to signup / reset. */
 export const LOGIN_PASSWORD_RULES: Rule[] = [{ required: true, message: "Enter your password." }];
 
