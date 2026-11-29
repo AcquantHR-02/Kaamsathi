@@ -22,30 +22,24 @@ export default function PageHeader({ title, subtitle, actions }: PageHeaderProps
 const Row = styled.div`
   display: flex;
   justify-content: space-between;
-  /* Top-aligned so header buttons sit level with the corner theme toggle (40px, top-right). */
+  /* Top-aligned: buttons line up with the title, not the subtitle. */
   align-items: flex-start;
   gap: ${s(16)};
   flex-wrap: wrap;
-  /* Leaves room for the theme toggle in the corner. */
-  padding-right: ${s(56)};
-
-  @media (max-width: 1023px) {
-    padding-right: 0;
-  }
 `;
 
 const Title = styled.h1`
   margin: 0;
-  font-size: ${s(28)};
-  line-height: ${s(36)};
+  font-size: ${s(24)};
+  line-height: ${s(32)};
   font-weight: 700;
   letter-spacing: -0.01em;
 `;
 
 const Subtitle = styled.p`
   margin: 0;
-  font-size: ${s(15)};
-  line-height: ${s(24)};
+  font-size: ${s(14)};
+  line-height: ${s(20)};
   color: var(--muted);
 `;
 
@@ -54,8 +48,8 @@ const Actions = styled.div`
   align-items: center;
   gap: ${s(12)};
 
-  /* Same height as the theme toggle next to it, so the pair reads as one row. */
+  /* 36px header buttons (the page default is 48). */
   .ant-btn {
-    height: 40px;
+    height: 36px;
   }
 `;

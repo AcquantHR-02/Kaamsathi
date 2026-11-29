@@ -3,6 +3,7 @@
 import { App, Button, Form, Input, Skeleton } from "antd";
 import styled from "styled-components";
 import { formatDate } from "@/lib/format";
+import { initials } from "@/lib/initials";
 import { getErrorCode, parseApiError } from "@/lib/parseApiError";
 import { s } from "@/styles/scale";
 import { useCreateAdminMutation } from "../api/adminApi";
@@ -29,10 +30,11 @@ export default function AdminsPanel({ admins, isMainAdmin }: AdminsPanelProps) {
         ) : (
           admins.map((admin) => (
             <AdminRow key={admin.id}>
-              <Initials aria-hidden>{admin.email.slice(0, 2).toUpperCase()}</Initials>
+              <Initials aria-hidden>{initials(admin.fullName ?? admin.email)}</Initials>
               <div>
-                <Email>{admin.email}</Email>
+                <Email title={admin.email}>{admin.fullName ?? admin.email}</Email>
                 <Small>
+                  {admin.fullName && <>{admin.email} · </>}
                   {admin.mainAdmin ? "Main admin · can't be changed" : `Admin · added ${formatDate(admin.createdAt)}`}
                 </Small>
               </div>
@@ -44,16 +46,19 @@ export default function AdminsPanel({ admins, isMainAdmin }: AdminsPanelProps) {
   );
 }
 
+type AddAdminFields = { email: string; fullName: string };
+
 function AddAdmin({ enabled }: { enabled: boolean }) {
   const { message } = App.useApp();
-  const [form] = Form.useForm<{ email: string }>();
+  const [form] = Form.useForm<AddAdminFields>();
   const [createAdmin, { isLoading }] = useCreateAdminMutation();
   const email = Form.useWatch("email", form) ?? "";
+  const fullName = Form.useWatch("fullName", form) ?? "";
 
-  const submit = async ({ email }: { email: string }) => {
+  const submit = async ({ email, fullName }: AddAdminFields) => {
     const clean = email.trim().toLowerCase();
     try {
-      await createAdmin({ email: clean }).unwrap();
+      await createAdmin({ email: clean, fullName: fullName.trim() }).unwrap();
       form.resetFields();
       message.success(`Set-password link sent to ${clean}`);
     } catch (err) {
@@ -80,6 +85,16 @@ function AddAdmin({ enabled }: { enabled: boolean }) {
       aria-label="Add an admin"
     >
       <Form.Item
+        name="fullName"
+        label="Full name"
+        rules={[
+          { required: true, whitespace: true, message: "Enter their full name." },
+          { max: 100, message: "Keep it under 100 characters." },
+        ]}
+      >
+        <Input autoFocus={enabled} autoComplete="off" placeholder="e.g. Anita Rao" maxLength={100} />
+      </Form.Item>
+      <Form.Item
         name="email"
         label="Email"
         normalize={(v: string) => v.trimStart()}
@@ -89,9 +104,15 @@ function AddAdmin({ enabled }: { enabled: boolean }) {
           { max: 254, message: "Too long." },
         ]}
       >
-        <Input type="email" autoFocus={enabled} autoComplete="off" placeholder="name@kaamsathi.in" />
+        <Input type="email" autoComplete="off" placeholder="name@kaamsathi.in" />
       </Form.Item>
-      <Button type="primary" htmlType="submit" loading={isLoading} disabled={!enabled || !email.trim()} block>
+      <Button
+        type="primary"
+        htmlType="submit"
+        loading={isLoading}
+        disabled={!enabled || !email.trim() || !fullName.trim()}
+        block
+      >
         Send set-password link
       </Button>
       <Small>
@@ -109,7 +130,7 @@ const Body = styled.div`
   gap: ${s(24)};
 `;
 
-const AddForm = styled(Form<{ email: string }>)`
+const AddForm = styled(Form<AddAdminFields>)`
   && {
     display: flex;
     flex-direction: column;

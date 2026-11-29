@@ -3,9 +3,18 @@ import type { CurrentUser, NamedRef, Role, UserStatus } from "@/types";
 // Mirrors backend admin DTOs (admin/dto).
 
 export interface Dashboard {
-  users: { seekers: number; companyOwners: number; recruiters: number; admins: number; suspended: number };
-  companies: { pending: number; verified: number; rejected: number };
-  jobs: { live: number };
+  users: {
+    seekers: number;
+    companyOwners: number;
+    recruiters: number;
+    admins: number;
+    suspended: number;
+    /** Accounts made in the last 7 days. */
+    newThisWeek: number;
+  };
+  companies: { pending: number; verified: number; rejected: number; suspended: number; closed: number };
+  /** expiringThisWeek: ACTIVE jobs whose 60 days end in the next 7 days. */
+  jobs: { live: number; expiringThisWeek: number };
   applications: { total: number; last30Days: number };
   payments: { pendingApproval: number; approved: number; approvedRupees: number };
   generatedAt: string;

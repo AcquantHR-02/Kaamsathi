@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Ban, Clock, Eye, EyeOff, Mail } from "lucide-react";
 import styled from "styled-components";
 import { ROUTES, SUPPORT_EMAIL } from "@/config/constants";
+import { formatTime } from "@/lib/format";
 import { fadeRise } from "@/styles/motion";
 import { useLogin, type LoginProblem } from "../hooks/useLogin";
 import type { LoginRequest } from "../types/auth.types";
@@ -35,7 +36,7 @@ export default function LoginForm() {
     <AuthCard>
       <AnimatePresence mode="wait" initial={false}>
         {problem ? (
-          <ProblemNotice key="notice" kind={problem.kind} email={problem.email} onBack={clearProblem} />
+          <ProblemNotice key="notice" {...problem} onBack={clearProblem} />
         ) : (
           <Stack key="form" initial="hidden" animate="show" exit="hidden" variants={fadeRise}>
             <CardHeader>
@@ -86,16 +87,20 @@ export default function LoginForm() {
   );
 }
 
-function ProblemNotice({ kind, email, onBack }: { kind: LoginProblem; email: string; onBack: () => void }) {
+type ProblemNoticeProps = { kind: LoginProblem; email: string; lockedUntil?: string; onBack: () => void };
+
+function ProblemNotice({ kind, email, lockedUntil, onBack }: ProblemNoticeProps) {
   const router = useRouter();
   const back = <TextButton onClick={onBack}>Back to sign in</TextButton>;
 
   if (kind === "locked") {
+    // Backend sends the real unlock time (details.lockedUntil); older replies without it → the 15-minute rule.
+    const until = lockedUntil ? formatTime(lockedUntil) : null;
     return (
       <AuthNotice
         tone="warn"
         icon={<Clock />}
-        title="Sign-in paused for 15 minutes"
+        title={until ? `Sign-in paused until ${until}` : "Sign-in paused for 15 minutes"}
         action={
           <Button type="primary" size="large" block onClick={() => router.push(ROUTES.FORGOT_PASSWORD)}>
             Reset password
@@ -103,8 +108,8 @@ function ProblemNotice({ kind, email, onBack }: { kind: LoginProblem; email: str
         }
         secondary={back}
       >
-        There were 5 wrong passwords in a row, so we paused sign-in to protect your account. Try again in 15 minutes, or
-        reset your password now.
+        There were 5 wrong passwords in a row, so we paused sign-in to protect your account. Try again{" "}
+        {until ? `after ${until} (IST)` : "in 15 minutes"}, or reset your password now.
       </AuthNotice>
     );
   }

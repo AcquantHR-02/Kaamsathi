@@ -7,6 +7,8 @@ export interface ApiError {
   code: string;
   message: string;
   path: string;
+  /** Extra data for some codes, e.g. ACCOUNT_LOCKED {lockedUntil}, INVALID_OTP {triesLeft}. Absent when empty. */
+  details?: Record<string, unknown>;
 }
 
 /** Paged list. `page` is 0-based; default size 20, max 50. */
@@ -32,6 +34,8 @@ export type UserStatus = "UNVERIFIED" | "ACTIVE" | "SUSPENDED";
 export interface CurrentUser {
   id: string;
   email: string;
+  /** null only for old accounts that never set one. */
+  fullName: string | null;
   role: Role;
   status: UserStatus;
   photoFileId: string | null;

@@ -5,6 +5,7 @@ import { LogOut } from "lucide-react";
 import styled from "styled-components";
 import { ROLE_LABEL } from "@/config/navigation";
 import { useAuth } from "@/features/auth";
+import { initials as initialsOf } from "@/lib/initials";
 import { s } from "@/styles/scale";
 import type { CurrentUser } from "@/types";
 
@@ -30,8 +31,11 @@ export default function AccountMenu({ user, placement = "bottomRight", children 
             disabled: true,
             label: (
               <Who>
-                <Email title={user.email}>{user.email}</Email>
-                <Role>{ROLE_LABEL[user.role]}</Role>
+                <Email title={user.email}>{user.fullName ?? user.email}</Email>
+                <Role>
+                  {user.fullName && <>{user.email} · </>}
+                  {ROLE_LABEL[user.role]}
+                </Role>
               </Who>
             ),
           },
@@ -59,7 +63,7 @@ export const Avatar = styled.span`
   color: var(--ink);
 `;
 
-export const initials = (user: CurrentUser) => user.email.slice(0, 2).toUpperCase();
+export const initials = (user: CurrentUser) => initialsOf(user.fullName ?? user.email);
 
 export const Email = styled.span`
   display: block;

@@ -11,6 +11,11 @@ export function getErrorCode(error: unknown): string | undefined {
   return (asError(error)?.data as Partial<ApiError> | undefined)?.code;
 }
 
+/** `ApiError.details` (e.g. {lockedUntil} on ACCOUNT_LOCKED), or undefined. */
+export function getErrorDetails(error: unknown): Record<string, unknown> | undefined {
+  return (asError(error)?.data as Partial<ApiError> | undefined)?.details;
+}
+
 /**
  * Turns any RTK Query error into a message a user can act on.
  * codeMap overrides the backend message for specific error codes, e.g. { ACCOUNT_LOCKED: "…" }.

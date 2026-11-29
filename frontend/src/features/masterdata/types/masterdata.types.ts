@@ -11,6 +11,7 @@ export interface MasterItem {
   active: boolean;
   /** Cities only. */
   state?: string;
+  createdAt: string;
 }
 
 /** Body of POST / PUT (MasterItemRequest; CityRequest adds state). */

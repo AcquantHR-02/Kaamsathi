@@ -3,9 +3,11 @@ import type { CurrentUser } from "@/types";
 import type {
   AcceptInviteRequest,
   ForgotPasswordRequest,
+  InvitePreview,
   LoginRequest,
   ResendOtpRequest,
   ResetPasswordRequest,
+  ResetPreview,
   SignupKind,
   SignupRequest,
   VerifyEmailRequest,
@@ -44,6 +46,14 @@ export const authApi = baseApi.injectEndpoints({
     resetPassword: builder.mutation<void, ResetPasswordRequest>({
       query: (body) => ({ url: "/auth/reset-password", method: "POST", body }),
     }),
+    /** Public. Whose account the reset link is for; 400 INVALID_LINK when bad / used / expired. */
+    resetPreview: builder.query<ResetPreview, string>({
+      query: (token) => `/auth/reset-password/${encodeURIComponent(token)}`,
+    }),
+    /** Public. Who invited whom to which company; 400 INVALID_LINK when bad / used / expired. */
+    invitePreview: builder.query<InvitePreview, string>({
+      query: (token) => `/auth/invites/${encodeURIComponent(token)}`,
+    }),
     /** 201 with the new ACTIVE RECRUITER; then they sign in. */
     acceptInvite: builder.mutation<CurrentUser, AcceptInviteRequest>({
       query: (body) => ({ url: "/auth/invites/accept", method: "POST", body }),
@@ -59,5 +69,7 @@ export const {
   useResendOtpMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation,
+  useResetPreviewQuery,
+  useInvitePreviewQuery,
   useAcceptInviteMutation,
 } = authApi;

@@ -8,6 +8,9 @@ import { FIT_ROW_HEIGHT } from "@/components/ui/DataTable";
 import ErrorState from "@/components/ui/ErrorState";
 import Pager from "@/components/ui/Pager";
 import StatusBadge from "@/components/ui/StatusBadge";
+import Toolbar from "@/components/ui/Toolbar";
+import RowAction from "@/components/ui/RowAction";
+import { formatDate, formatShortDate } from "@/lib/format";
 import { getErrorCode, parseApiError } from "@/lib/parseApiError";
 import { usePagedList } from "@/lib/usePagedList";
 import { s } from "@/styles/scale";
@@ -42,20 +45,22 @@ export default function MasterList({ list, tabs }: MasterListProps) {
 
   return (
     <>
-      <Toolbar>
-        {tabs}
-        <Input
-          allowClear
-          prefix={<Search size={16} aria-hidden />}
-          placeholder={`Search ${list.label.toLowerCase()}`}
-          aria-label={`Search ${list.label.toLowerCase()}`}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            pager.setPage(0);
-          }}
-        />
-      </Toolbar>
+      <Toolbar
+        start={tabs}
+        end={
+          <Input
+            allowClear
+            prefix={<Search size={16} aria-hidden />}
+            placeholder={`Search ${list.label.toLowerCase()}`}
+            aria-label={`Search ${list.label.toLowerCase()}`}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              pager.setPage(0);
+            }}
+          />
+        }
+      />
 
       <Card>
         {error ? (
@@ -67,12 +72,13 @@ export default function MasterList({ list, tabs }: MasterListProps) {
             <Row role="row" $city={isCity} $head>
               <span role="columnheader">Name</span>
               {isCity && <span role="columnheader">State</span>}
+              <span role="columnheader">Added</span>
               <span role="columnheader">Status</span>
               <span role="columnheader">Actions</span>
             </Row>
 
             {isLoading ? (
-              Array.from({ length: 5 }, (_, i) => (
+              Array.from({ length: PAGE_SIZE }, (_, i) => (
                 <Row role="row" key={i} $city={isCity}>
                   <Skeleton.Input active size="small" block />
                 </Row>
@@ -100,6 +106,11 @@ export default function MasterList({ list, tabs }: MasterListProps) {
                 ),
               )
             )}
+            {/* Blank rows keep a short page as tall as a full one (same as FillerRows in DataTable). */}
+            {!!pager.pageItems?.length &&
+              Array.from({ length: PAGE_SIZE - pager.pageItems.length }, (_, i) => (
+                <Row key={`filler-${i}`} aria-hidden $city={isCity} $filler />
+              ))}
           </div>
         )}
         {!error && pager.totalItems > 0 && (
@@ -132,21 +143,19 @@ function ItemRow({ kind, item, onRename }: ItemRowProps) {
     <Row role="row" $city={isCity} $hidden={!item.active}>
       <Name role="cell">{item.name}</Name>
       {isCity && <Muted role="cell">{item.state}</Muted>}
+      <AddedOn role="cell" dateTime={item.createdAt} title={formatDate(item.createdAt)}>
+        {formatShortDate(item.createdAt)}
+      </AddedOn>
       <span role="cell">
         {item.active ? <StatusBadge tone="ok">● Active</StatusBadge> : <StatusBadge>— Hidden</StatusBadge>}
       </span>
       <Actions role="cell">
-        <Button size="small" type="text" onClick={onRename} aria-label={`Rename ${item.name}`}>
+        <RowAction quiet onClick={onRename} aria-label={`Rename ${item.name}`}>
           Rename
-        </Button>
-        <Button
-          size="small"
-          loading={isLoading}
-          onClick={toggle}
-          aria-label={`${item.active ? "Hide" : "Show"} ${item.name}`}
-        >
+        </RowAction>
+        <RowAction loading={isLoading} onClick={toggle} aria-label={`${item.active ? "Hide" : "Show"} ${item.name}`}>
           {item.active ? "Hide" : "Show"}
-        </Button>
+        </RowAction>
       </Actions>
     </Row>
   );
@@ -224,6 +233,9 @@ function EditRow({ kind, item, others, onDone }: EditRowProps) {
           />
         </Field>
       )}
+      <AddedOn role="cell" dateTime={item.createdAt} title={formatDate(item.createdAt)}>
+        {formatShortDate(item.createdAt)}
+      </AddedOn>
       <span role="cell" />
       <Actions role="cell">
         <Button size="small" type="text" onClick={onDone} disabled={isLoading}>
@@ -245,20 +257,6 @@ const Card = styled.section`
   border-radius: ${s(16)};
 `;
 
-/* Tabs left, search right; search takes the full row on narrow screens. */
-const Toolbar = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${s(12)};
-
-  > .ant-input-affix-wrapper {
-    flex: 0 1 ${s(320)};
-    min-width: ${s(220)};
-  }
-`;
-
 const Footer = styled.div`
   padding: ${s(6)} ${s(16)};
   border-top: 1px solid var(--line);
@@ -268,16 +266,21 @@ const Pad = styled.div`
   padding: ${s(16)};
 `;
 
-const Row = styled.div<{ $city: boolean; $head?: boolean; $hidden?: boolean; $editing?: boolean }>`
+const Row = styled.div<{ $city: boolean; $head?: boolean; $hidden?: boolean; $editing?: boolean; $filler?: boolean }>`
   display: grid;
   grid-template-columns: ${({ $city }) =>
     $city
-      ? "minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr)"
-      : "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr)"};
+      ? "minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr)"
+      : "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr)"};
   gap: ${s(12)};
   align-items: ${({ $editing }) => ($editing ? "start" : "center")};
   min-height: ${({ $head }) => ($head ? "auto" : FIT_ROW_HEIGHT)};
-  padding: ${s(5)} ${s(16)};
+  padding: ${s(4)} ${s(16)};
+
+  /* Same 26px row buttons as DataTable, so short screens still fit 10 rows. */
+  .ant-btn-sm {
+    height: 26px;
+  }
   border-bottom: 1px solid var(--line);
   font-size: ${({ $head }) => ($head ? s(12) : s(14))};
   line-height: ${s(20)};
@@ -289,6 +292,8 @@ const Row = styled.div<{ $city: boolean; $head?: boolean; $hidden?: boolean; $ed
       : `&:hover { background: var(--glass2); }`}
 
   ${({ $editing }) => $editing && "background: var(--glass2);"}
+
+  ${({ $filler }) => $filler && "&& { border-bottom: 0; background: none; }"}
 
   /* Hidden items read quieter, but stay fully usable (Show / Rename). */
   ${({ $hidden }) => $hidden && "color: var(--muted);"}
@@ -319,6 +324,15 @@ const Muted = styled.span`
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+/* Template date look (mono, muted): "12 Sep", year only when it isn't this year. */
+const AddedOn = styled.time`
+  font-family: var(--font-mono);
+  font-size: ${s(13)};
+  line-height: ${s(20)};
+  color: var(--muted);
   white-space: nowrap;
 `;
 

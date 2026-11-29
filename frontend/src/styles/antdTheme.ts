@@ -70,6 +70,10 @@ export function getAntdTheme(mode: ThemeMode): ThemeConfig {
         colorBgContainer: c.sunken,
         optionSelectedBg: c.vt,
         optionActiveBg: c.neut,
+        // Compact list (user): the default option = control height (40) / 15px looked oversized.
+        optionHeight: 32,
+        optionFontSize: 14,
+        optionPadding: "5px 12px",
       },
       // Template consent box: 18px square; the global small radius (8) would make it a circle.
       Checkbox: {

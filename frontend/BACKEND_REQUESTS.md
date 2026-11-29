@@ -6,7 +6,7 @@ so none of them block work; they make the screens complete.
 
 Priority: **P1** = a screen is noticeably incomplete · **P2** = nice to have · **P3** = polish.
 
-Last updated: 2026-11-22 (backend shipped all items — see the table below).
+Last updated: 2026-11-29 (#1–#21 all shipped; no open requests).
 
 ---
 
@@ -141,6 +141,84 @@ live job count.
 `logoFileId` in `CompanyResponse`.
 
 ---
+
+## Round 2 (2026-11-22) — remaining admin screens · ✅ all shipped (Flyway v27)
+
+| # | Shipped as |
+|---|---|
+| 15 | `ownsCompany` is false when the owner's company is CLOSED (list + detail) |
+| 16 | `GET /api/admin/jobs?status=&q=&page=&size=` — `q` matches title or company name. Item = all `JobResponse` fields (flat) + `company {id, name}`, `newEmployer`, `applications` |
+| 17 | `GET /api/admin/payments/{id}/screenshot` (inline, `no-store`; 404 `FILE_NOT_FOUND` when none) + `hasScreenshot` on `PaymentRequestResponse` |
+| 18 | `GET /api/admin/payments?status=&companyId=&page=&size=` → `PageResponse`, newest first |
+| 19 | `CompanyResponse` + `submittedAt`, `resubmitted`, `verifiedAt` (everywhere) and `owner {id, email, role, status, emailVerified}` (admin replies only: `/api/companies/pending`, `/api/admin/companies`, detail). Queue is now ordered by `submittedAt` (oldest first) |
+| 20 | `GET /api/admin/companies/{id}` (any status) — all `CompanyResponse` fields (flat, incl. owner, verifiedAt) + `team [{id, email, role, status, emailVerified}]` (owner first), `plan {planId, name, endsAt, inGracePeriod} \| null`, `liveJobs`, `totalJobsPosted`, `applicationsLast90Days` |
+
+Also new with suspend / close: `GET /api/admin/companies?status=&q=&page=&size=`, `POST /api/admin/companies/{id}/suspend|unsuspend|close|transfer-ownership`, `POST /api/companies/me/close {password}`; `CompanyResponse.statusReason`, `closedAt`; error codes `COMPANY_SUSPENDED` (message has the reason), `COMPANY_CLOSED`, `COMPANY_INVALID_STATE`; dashboard `companies.suspended`, `companies.closed`.
+
+Found while checking the uncommitted company suspend / close work (V26) against the templates for Jobs,
+Companies and Payments.
+
+### 15. `ownsCompany` stays true after the company is CLOSED · P1 (bug) · ✅ shipped
+**Screen:** Admin → Users (Delete button).
+**Today:** deleting an owner of a CLOSED company is now allowed, but the list still says `ownsCompany: true`, so the
+frontend keeps Delete disabled for them forever.
+`auth/dto/AdminUserSummaryResponse.java:38`
+```java
+user.getRole() == Role.COMPANY_OWNER && companyId != null,   // ← also "company is not CLOSED"
+```
+Same value is copied into `AdminUserDetailResponse`.
+
+### 16. Admin jobs list — search + names · P1 · ✅ shipped
+**Screen:** Admin → Jobs (template `05-job/AdminJobs`: search box, company name, "New" employer tag,
+"12 applications so far" in the Block dialog).
+**Today:** `GET /api/admin/jobs` returns `JobResponse` with ids only (`companyId`, `cityId`…) and has no search.
+**Suggested:** `q` param (title / company contains) and on each item `company: NamedRef`, `newEmployer: boolean`
+(or `responseScore`), `applications: number`. City names come from master data on our side.
+
+### 17. Payment screenshot — view the proof · P1 · ✅ shipped
+**Screen:** Admin → Payments (approve / reject).
+**Today:** no endpoint serves the uploaded screenshot, so the admin approves without seeing the proof.
+**Suggested:** `GET /api/admin/payments/{id}/screenshot` (ADMIN; image / pdf, 404 `FILE_NOT_FOUND` when none) and
+`hasScreenshot: boolean` on `PaymentRequestResponse`.
+
+### 18. Admin billing history — all payments · P2 · ✅ shipped
+**Screen:** Admin → Billing history (template `08-payment/AdminBillingHistory`).
+**Today:** only `GET /api/admin/payments/pending`.
+**Suggested:** `GET /api/admin/payments?status=&companyId=&page=&size=` (newest first, `PageResponse`).
+
+### 19. Company verification queue — owner + resubmit info · P1 · ✅ shipped
+**Screen:** Admin → Companies (template `03-company/AdminCompanies`: "Owner: vikram@… · email verified",
+"Resubmitted today after rejection").
+**Today:** `CompanyResponse` has only `ownerId`.
+**Suggested:** `owner: {id, email, emailVerified} | null`, `submittedAt: Instant`, `resubmitted: boolean`.
+
+### 20. Admin company detail — `GET /api/admin/companies/{id}` · P1 · ✅ shipped
+**Screen:** Admin → Companies → manage (template `03-company/AdminCompanyManage`).
+**Today:** the public `GET /api/companies/{id}` shows VERIFIED companies only and has no team / plan.
+**Suggested:** any status, `CompanyResponse` + `verifiedAt`, `team: [{id, email, role, status}]` (also needed to pick
+the new owner for transfer), `plan: {name, endsAt} | null`, `liveJobs`, `totalJobsPosted`, `applicationsLast90Days`.
+
+**Note (no backend change):** the template's Suspend text says waiting applicants get a closing message; with the
+agreed design suspend only hides jobs (close is what closes them). The frontend will change the text.
+
+---
+
+## Round 3 (2026-11-22) · ✅ shipped (Flyway v28)
+
+### 21. User names in the admin Users list · P1 · ✅ shipped as `fullName` (see "Breaking" below)
+**Screen:** Admin → Users table + user detail drawer.
+**Today:** `AdminUserSummaryResponse` / `AdminUserDetailResponse` have no name (email only). Only seekers have one
+(`SeekerProfile.fullName`, empty until they fill the profile); owners / recruiters / admins have no name field.
+**Suggested:** additive `name: String | null` on both DTOs (seeker → `fullName`, others → their name once accounts
+get one, else null); `q` search should also match the name.
+
+---
+
+
+### ⚠️ Breaking (2026-11-22): every account has a name — `fullName` is now REQUIRED
+- `POST /api/auth/signup/seeker` and `/signup/company`, `POST /api/auth/invites/accept`, `POST /api/admin/admins` → body needs `"fullName"` (1–100 chars), else 400 `VALIDATION_FAILED` "fullName: fullName is required". **The register form, accept-invite form and Add-admin dialog must send it.**
+- New `PUT /api/auth/me {"fullName"}` → 200 `UserResponse` (any role).
+- `fullName` (may be `null` for very old accounts) is now in `UserResponse` (/me, team), `AdminUserSummaryResponse` (users list + detail), `UserBrief` (company `owner`, `team`). Admin users search `q` matches email OR name.
 
 ## Notes for the backend team
 - Error shape stays `ApiError {timestamp, status, code, message, path}`; new fields can be added next to it.

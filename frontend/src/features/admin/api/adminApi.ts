@@ -57,7 +57,7 @@ export const adminApi = baseApi.injectEndpoints({
       providesTags: [ADMINS],
     }),
     /** Main admin only. Backend emails a 24 h set-password link. */
-    createAdmin: builder.mutation<AdminUser, { email: string }>({
+    createAdmin: builder.mutation<AdminUser, { email: string; fullName: string }>({
       query: (body) => ({ url: "/admin/admins", method: "POST", body }),
       invalidatesTags: (_r, error) => (error ? [] : [USERS, ADMINS, "AuditLog", "Dashboard"]),
     }),

@@ -11,6 +11,8 @@ const dateTimeFmt = new Intl.DateTimeFormat("en-IN", {
   hour12: false,
 });
 const dateFmt = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short", year: "numeric" });
+const dayMonthFmt = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short" });
+const yearFmt = new Intl.DateTimeFormat("en-IN", { timeZone: IST, year: "numeric" });
 const dateTimeYearFmt = new Intl.DateTimeFormat("en-IN", {
   timeZone: IST,
   day: "numeric",
@@ -20,17 +22,31 @@ const dateTimeYearFmt = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
   hour12: false,
 });
+const timeFmt = new Intl.DateTimeFormat("en-IN", { timeZone: IST, hour: "2-digit", minute: "2-digit", hour12: false });
 const dayKeyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: IST }); // YYYY-MM-DD
 const countFmt = new Intl.NumberFormat("en-IN");
 
+// Newer ICU writes September as "Sept" in en-IN; the design uses three-letter months everywhere.
+const tidy = (text: string) => text.replace("Sept", "Sep").replace(" at ", ", ");
+
 /** "21 Nov, 11:42" (IST). */
-export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso)).replace(" at ", ", ");
+export const formatDateTime = (iso: string) => tidy(dateTimeFmt.format(new Date(iso)));
 
 /** "2 Oct 2026, 19:40" (IST). */
-export const formatDateTimeYear = (iso: string) => dateTimeYearFmt.format(new Date(iso)).replace(" at ", ", ");
+export const formatDateTimeYear = (iso: string) => tidy(dateTimeYearFmt.format(new Date(iso)));
+
+/** "14:35" (IST). */
+export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
 
 /** "21 Nov 2026" (IST). */
-export const formatDate = (iso: string) => dateFmt.format(new Date(iso));
+export const formatDate = (iso: string) => tidy(dateFmt.format(new Date(iso)));
+
+/** "20 Nov" this year (IST), else "10 Sep 2025". */
+export function formatShortDate(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const sameYear = yearFmt.format(date) === yearFmt.format(now);
+  return tidy((sameYear ? dayMonthFmt : dateFmt).format(date));
+}
 
 /** Indian grouping: 12,480 · 1,25,000. */
 export const formatCount = (n: number) => countFmt.format(n);

@@ -12,7 +12,8 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
   const mode = useThemeMode();
 
   return (
-    <ConfigProvider theme={getAntdTheme(mode)}>
+    // Every drawer's ✕ sits on the right, like the popups' (user).
+    <ConfigProvider theme={getAntdTheme(mode)} drawer={{ closable: { placement: "end" } }}>
       <GlobalStyles />
       <MotionConfig reducedMotion="user">
         <App>{children}</App>
