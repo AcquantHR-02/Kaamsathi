@@ -9,25 +9,42 @@ import { s } from "@/styles/scale";
 
 type PanelProps = {
   title: string;
+  /** One quiet line under the title (e.g. what a chart counts). */
+  subtitle?: React.ReactNode;
   link?: { href: string; label: string };
+  /** Controls on the right of the title row (chart tabs, range picker). */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export default function Panel({ title, link, children }: PanelProps) {
+export default function Panel({ title, subtitle, link, actions, children }: PanelProps) {
   return (
     <Card>
       <Head>
-        <Title>{title}</Title>
-        {link && (
-          <MoreLink href={link.href}>
-            {link.label} <ArrowRight size={16} aria-hidden />
-          </MoreLink>
+        <div>
+          <Title>{title}</Title>
+          {subtitle && <Subtitle>{subtitle}</Subtitle>}
+        </div>
+        {(actions || link) && (
+          <End>
+            {actions}
+            {link && (
+              <MoreLink href={link.href}>
+                {link.label} <ArrowRight size={16} aria-hidden />
+              </MoreLink>
+            )}
+          </End>
         )}
       </Head>
       {children}
     </Card>
   );
 }
+
+/** Padded body for charts and summaries (lists use PanelRow instead). */
+export const PanelBody = styled.div`
+  padding: 0 ${s(20)} ${s(20)};
+`;
 
 /** One line in a panel list: icon/logo, text, action (template .qrow). */
 export const PanelRow = styled.div`
@@ -50,6 +67,7 @@ const Head = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: ${s(12)};
   padding: ${s(20)};
 `;
@@ -59,6 +77,21 @@ const Title = styled.h2`
   font-size: ${s(20)};
   line-height: ${s(28)};
   font-weight: 600;
+`;
+
+const Subtitle = styled.p`
+  margin: ${s(2)} 0 0;
+  font-size: ${s(13)};
+  line-height: ${s(18)};
+  color: var(--muted);
+`;
+
+const End = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: ${s(8)} ${s(16)};
 `;
 
 const MoreLink = styled(Link)`

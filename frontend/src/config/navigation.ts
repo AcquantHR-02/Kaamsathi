@@ -20,6 +20,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Only these roles see the link (default: everyone in the area). */
   roles?: Role[];
+  /** Items waiting for action (template nav badge); hidden when 0 / unknown. */
+  count?: number;
 }
 
 // Sidebar links per area (templates 03-company/EmployerDashboard, 11-admin/AdminDashboard).

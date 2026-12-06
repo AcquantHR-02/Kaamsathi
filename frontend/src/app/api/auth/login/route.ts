@@ -5,6 +5,7 @@ import {
   passThrough,
   setSessionCookies,
   type TokenResponse,
+  visitorIpHeader,
 } from "@/lib/server/session";
 
 // POST /api/auth/login {email, password}
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
   try {
     const login = await fetch(`${BACKEND_URL}/api/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...visitorIpHeader(request) },
       body: await request.text(),
       cache: "no-store",
     });

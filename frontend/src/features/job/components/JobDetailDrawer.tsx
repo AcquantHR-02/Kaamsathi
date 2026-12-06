@@ -123,7 +123,12 @@ function JobDetails({ job, where }: { job: AdminJob; where: string }) {
         <Description>{job.description}</Description>
       </DrawerSection>
 
-      <AdminHistory targetId={job.id} title="Recent admin actions" emptyText="No admin actions on this job yet." size={3} />
+      <AdminHistory
+        targetId={job.id}
+        title="Recent admin actions"
+        emptyText="No admin actions on this job yet."
+        size={3}
+      />
     </DrawerBody>
   );
 }

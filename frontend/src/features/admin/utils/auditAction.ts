@@ -6,6 +6,9 @@ import type { AuditLogEntry } from "../types/admin.types";
 export type AuditTone = "ok" | "warn" | "bad" | "info";
 type Described = { label: string; tone: AuditTone };
 
+/** One width for every action badge (fits "Transferred ownership" / "Deactivated category"), so the column is even. */
+export const AUDIT_BADGE_WIDTH = 168;
+
 /** action codes like SKILL_CREATED: the type part → the noun used in the label. */
 const NOUN: Record<string, string> = {
   SKILL: "skill",
@@ -126,8 +129,54 @@ function actionFromRoute(method: string, rawPath: string): string | null {
 /** "SOMETHING_NEW_DONE" → "Something new done": a code the frontend doesn't know yet still reads as words. */
 const humanize = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 
+/** Backend action code, or the one an old row's route maps to; null = unknown route. */
+export const auditActionCode = (entry: Pick<AuditLogEntry, "method" | "path" | "action">) =>
+  entry.action ?? actionFromRoute(entry.method, entry.path);
+
+/** Target type from an action code (old rows have no targetType). */
+export function typeFromAction(code: string | null): string | null {
+  if (!code) return null;
+  const list = code.match(/^(SKILL|CITY|INDUSTRY|JOB_CATEGORY|PLAN)_/);
+  if (list) return list[1];
+  if (/^(USER|ADMIN)_/.test(code)) return "USER";
+  if (/^(COMPANY|OWNERSHIP)_/.test(code)) return "COMPANY";
+  if (code.startsWith("JOB_")) return "JOB";
+  if (code.startsWith("PAYMENT_")) return "PAYMENT";
+  return null;
+}
+
 export function describeAudit(entry: Pick<AuditLogEntry, "method" | "path" | "action">): Described {
-  const action = entry.action ?? actionFromRoute(entry.method, entry.path);
+  const action = auditActionCode(entry);
   if (!action) return { label: "Other admin action", tone: "info" };
   return ACTIONS[action] ?? listAction(action) ?? { label: humanize(action), tone: "info" };
+}
+
+/** Area filter (backend `targetType`). Master data is split by list, since one entry has one type. */
+export const AUDIT_AREA_OPTIONS: { value: string; label: string }[] = [
+  { value: "USER", label: "Users" },
+  { value: "COMPANY", label: "Companies" },
+  { value: "JOB", label: "Jobs" },
+  { value: "PAYMENT", label: "Payments" },
+  { value: "PLAN", label: "Plans" },
+  { value: "SKILL", label: "Skills" },
+  { value: "CITY", label: "Cities" },
+  { value: "INDUSTRY", label: "Industries" },
+  { value: "JOB_CATEGORY", label: "Categories" },
+];
+
+const LIST_CODES = Object.keys(NOUN).flatMap((type) =>
+  ["CREATED", "UPDATED", "DEACTIVATED", "ACTIVATED"].map((verb) => `${type}_${verb}`),
+);
+const ALL_CODES = [...Object.keys(ACTIONS), ...LIST_CODES];
+
+const option = (code: string) => ({ value: code, label: (ACTIONS[code] ?? listAction(code))!.label });
+
+/** Action filter options: only that area's actions, or every action grouped by area. */
+export function auditActionOptions(area?: string) {
+  if (area) return ALL_CODES.filter((code) => typeFromAction(code) === area).map(option);
+  return AUDIT_AREA_OPTIONS.map(({ value, label }) => ({
+    label,
+    title: label,
+    options: ALL_CODES.filter((code) => typeFromAction(code) === value).map(option),
+  }));
 }

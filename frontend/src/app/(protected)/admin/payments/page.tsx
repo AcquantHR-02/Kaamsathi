@@ -1,9 +1,14 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import PageHeader from "@/components/layout/PageHeader";
+import { AdminPayments } from "@/features/payment";
 
 export const metadata: Metadata = { title: "Payments" };
 
-// Placeholder so the sidebar link works; replaced by the real screen (Step 7).
-export default function PaymentsPage() {
-  return <PageHeader title="Payments" subtitle="Coming soon." />;
+// Suspense: tab and page are read from the URL with useSearchParams.
+export default function AdminPaymentsPage() {
+  return (
+    <Suspense>
+      <AdminPayments />
+    </Suspense>
+  );
 }

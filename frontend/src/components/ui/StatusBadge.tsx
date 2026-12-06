@@ -5,7 +5,8 @@ import { s } from "@/styles/scale";
 
 // Pill badge (template .badge / .b-ok / .b-warn / .b-bad). Backend statuses are shown as-is.
 
-export type BadgeTone = "ok" | "warn" | "bad" | "info" | "neutral" | "role" | "pink" | "blue" | "indigo" | "slate";
+export type BadgeTone =
+  "ok" | "warn" | "bad" | "info" | "neutral" | "role" | "pink" | "blue" | "indigo" | "slate" | "violet" | "solid";
 
 const TONES: Record<BadgeTone, { bg: string; line: string; fg: string }> = {
   ok: { bg: "var(--okt)", line: "var(--okl)", fg: "var(--ok)" },
@@ -19,6 +20,9 @@ const TONES: Record<BadgeTone, { bg: string; line: string; fg: string }> = {
   blue: { bg: "var(--bluet)", line: "var(--bluel)", fg: "var(--blue)" },
   indigo: { bg: "var(--indigot)", line: "var(--indigol)", fg: "var(--indigo)" },
   slate: { bg: "var(--slatet)", line: "var(--slatel)", fg: "var(--slate)" },
+  violet: { bg: "var(--violett)", line: "var(--violetl)", fg: "var(--violet)" },
+  /* Filled pill (Admin role): the one badge that is solid, so it stands apart from every tinted one. */
+  solid: { bg: "var(--slate)", line: "var(--slate)", fg: "var(--surface)" },
 };
 
 type StatusBadgeProps = {
@@ -26,12 +30,33 @@ type StatusBadgeProps = {
   /** "dot" = coloured dot + plain label, for a state (Active, Suspended) next to a filled "pill" (role, type),
    *  so the two columns never read as the same kind of thing. */
   variant?: "pill" | "dot";
+  /** Inside text (next to a name), not a table column: hug the label instead of the shared column width. */
+  inline?: boolean;
+  /** Fixed width (template px) for a column of long labels (Audit log actions): every pill the same size; a
+   *  label that still doesn't fit ends in "…" with the full text as a tooltip. */
+  width?: number;
   children: React.ReactNode;
 };
 
-export default function StatusBadge({ tone = "neutral", variant = "pill", children }: StatusBadgeProps) {
-  if (variant === "dot") return <DotLabel $tone={tone}>{children}</DotLabel>;
-  return <Pill $tone={tone}>{children}</Pill>;
+export default function StatusBadge({ tone = "neutral", variant = "pill", inline, width, children }: StatusBadgeProps) {
+  // data-tone: lets tests target a tone (e2e skips the accepted light-theme red contrast on "bad").
+  if (variant === "dot")
+    return (
+      <DotLabel $tone={tone} data-tone={tone}>
+        {children}
+      </DotLabel>
+    );
+  return (
+    <Pill
+      $tone={tone}
+      $inline={inline}
+      $width={width}
+      data-tone={tone}
+      title={width && typeof children === "string" ? children : undefined}
+    >
+      {width ? <Fit>{children}</Fit> : children}
+    </Pill>
+  );
 }
 
 /* Centered like the other columns. */
@@ -59,13 +84,15 @@ const DotLabel = styled.span<{ $tone: BadgeTone }>`
   }
 `;
 
-const Pill = styled.span<{ $tone: BadgeTone }>`
+const Pill = styled.span<{ $tone: BadgeTone; $inline?: boolean; $width?: number }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
   /* Same width for every badge: must fit the longest label ("Company owner"), else that one grows and the
      column looks uneven. */
-  min-width: ${s(124)};
+  min-width: ${({ $inline }) => ($inline ? "0" : s(124))};
+  ${({ $width }) => ($width ? `width: ${s($width)}; max-width: 100%;` : "")}
+  flex: none;
   gap: ${s(4)};
   height: ${s(22)};
   padding: 0 ${s(10)};
@@ -77,4 +104,11 @@ const Pill = styled.span<{ $tone: BadgeTone }>`
   border: 1px solid ${({ $tone }) => TONES[$tone].line};
   background: ${({ $tone }) => TONES[$tone].bg};
   color: ${({ $tone }) => TONES[$tone].fg};
+`;
+
+/* Label inside a fixed-width pill: one line, ellipsis when too long. */
+const Fit = styled.span`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `;

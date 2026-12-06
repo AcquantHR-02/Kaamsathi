@@ -2,17 +2,16 @@
 
 import { usePathname } from "next/navigation";
 import { Button, Tooltip } from "antd";
-import { Bell, ChevronDown } from "lucide-react";
+import { Bell } from "lucide-react";
 import styled from "styled-components";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import type { NavItem } from "@/config/navigation";
-import { initials } from "@/lib/initials";
 import { s } from "@/styles/scale";
 import type { CurrentUser } from "@/types";
-import AccountMenu, { Avatar } from "./AccountMenu";
+import UserButton from "./UserButton";
 
 // Desktop top bar of the sidebar shell (user's choice; the admin templates have none): where you are on the left,
-// theme / notifications / account on the right. Below 1024px the shell's mobile bar takes over.
+// theme / notifications / account on the right. Below 1024px the mobile bar takes over.
 
 type TopBarProps = {
   /** Area name for the breadcrumb ("Admin", "Employer"). */
@@ -21,12 +20,18 @@ type TopBarProps = {
   user: CurrentUser;
 };
 
+/** Pages that are not sidebar links (opened from the account menu), by last path segment. */
+const OFF_NAV_PAGES: Record<string, string> = { settings: "Account settings" };
+
 export default function TopBar({ area, items, user }: TopBarProps) {
   const pathname = usePathname();
+  const offNav = OFF_NAV_PAGES[pathname.split("/").at(-1) ?? ""];
   // Longest matching link wins, so /admin/users picks "Users", not the /admin dashboard.
-  const current = items
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+  const current = offNav
+    ? { label: offNav }
+    : items
+        .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+        .sort((a, b) => b.href.length - a.href.length)[0];
 
   return (
     <Bar>
@@ -46,13 +51,8 @@ export default function TopBar({ area, items, user }: TopBarProps) {
         <Tooltip title="Notifications — coming soon">
           <IconButton aria-label="Notifications (coming soon)" icon={<Bell size={16} />} disabled />
         </Tooltip>
-        <AccountMenu user={user}>
-          <Profile type="button" aria-label="Account menu">
-            <Avatar aria-hidden>{initials(user.fullName ?? user.email)}</Avatar>
-            <Name>{user.fullName ?? user.email}</Name>
-            <ChevronDown size={16} aria-hidden />
-          </Profile>
-        </AccountMenu>
+        <Divider aria-hidden />
+        <UserButton user={user} />
       </Right>
     </Bar>
   );
@@ -113,51 +113,18 @@ const Right = styled.div`
   }
 `;
 
+/* Separates the quiet icon buttons from the account button. */
+const Divider = styled.span`
+  width: 1px;
+  height: ${s(20)};
+  margin: 0 ${s(4)};
+  background: var(--line);
+`;
+
 const IconButton = styled(Button)`
   && {
     width: 30px;
     height: 30px;
     border-radius: 999px;
   }
-`;
-
-const Profile = styled.button`
-  display: flex;
-  align-items: center;
-  gap: ${s(8)};
-  max-width: ${s(240)};
-  height: 40px;
-  margin-left: ${s(4)};
-  padding: 0 ${s(10)} 0 ${s(2)};
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-  transition: background var(--motion-fast) var(--motion-ease);
-
-  &:hover {
-    background: var(--glass2);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-
-  > span:first-child {
-    width: 34px;
-    height: 34px;
-  }
-`;
-
-const Name = styled.span`
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: ${s(14)};
-  font-weight: 600;
-  color: var(--ink);
 `;

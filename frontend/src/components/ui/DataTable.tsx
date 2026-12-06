@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "styled-components";
-import { s } from "@/styles/scale";
+import { dvh, s } from "@/styles/scale";
 
 // Plain semantic table in the template look (.tbl): sunken caps header, row lines, soft row hover.
 // Rule (user): first column left, the rest centered — row actions use justify-content: center.
@@ -11,7 +11,7 @@ import { s } from "@/styles/scale";
  *  isn't a row, measured ≈ 277 scaled px + a little safety = 284) / 10. Rows grow with the screen instead of a
  *  fixed extra (a fixed +10px pushed 1280×720 ~80px past the screen). Never shorter than a 26px table button +
  *  padding (a ~600px-tall laptop window still fits), never taller than 60px. Shared with MasterList. */
-export const FIT_ROW_HEIGHT = `clamp(calc(26px + 2 * ${s(4)}), calc((100dvh - ${s(284)}) / 10), ${s(60)})`;
+export const FIT_ROW_HEIGHT = `clamp(calc(26px + 2 * ${s(4)}), calc((${dvh(100)} - ${s(284)}) / 10), ${s(60)})`;
 
 /** Clicks on these inside a row do their own job and must not also open the row. */
 const INTERACTIVE = "button, a, input, textarea, select, label, [role='button'], [role='menuitem'], .ant-select";

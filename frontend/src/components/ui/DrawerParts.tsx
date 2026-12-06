@@ -92,7 +92,7 @@ export const DrawerBody = styled.div`
 export const DrawerFacts = styled.dl`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: ${s(8)} ${s(16)};
+  gap: ${s(6)} ${s(16)};
   margin: 0;
 `;
 
@@ -122,7 +122,7 @@ export const DrawerTiles = styled.dl`
   margin: 0;
 
   .ant-skeleton-button {
-    height: ${s(62)} !important;
+    height: ${s(50)} !important;
     border-radius: ${s(12)} !important;
   }
 `;
@@ -148,11 +148,12 @@ export function DrawerTile({ label, value, hint, tone }: DrawerTileProps) {
   );
 }
 
+// Compact pass (user 2026-12-06): tighter paddings / gaps / tile numbers so a whole record needs little scrolling.
 const Profile = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${s(10)};
-  padding: ${s(12)};
+  gap: ${s(8)};
+  padding: ${s(10)} ${s(12)};
   border-radius: ${s(16)};
   background: var(--glass);
   border: 1px solid var(--line);
@@ -170,7 +171,7 @@ const Hero = styled.div`
 
   .ant-avatar {
     flex: none;
-    font-size: ${s(16)};
+    font-size: ${s(15)};
     font-weight: 700;
     color: var(--brand-on-logo);
     background: var(--brand-logo);
@@ -180,8 +181,8 @@ const Hero = styled.div`
 
 const ProfileTitle = styled.h2`
   margin: 0;
-  font-size: ${s(17)};
-  line-height: ${s(24)};
+  font-size: ${s(16)};
+  line-height: ${s(22)};
   font-weight: 700;
   overflow-wrap: anywhere;
 `;
@@ -203,7 +204,7 @@ const Badges = styled.div`
 const NoticeBox = styled.div<{ $tone: NoticeTone }>`
   display: flex;
   gap: ${s(10)};
-  padding: ${s(10)} ${s(12)};
+  padding: ${s(8)} ${s(12)};
   border-radius: ${s(12)};
   background: ${({ $tone }) => NOTICE_TONE[$tone].bg};
   border: 1px solid ${({ $tone }) => NOTICE_TONE[$tone].line};
@@ -224,7 +225,7 @@ const Section = styled.section`
   display: flex;
   flex-direction: column;
   gap: ${s(6)};
-  padding-top: ${s(12)};
+  padding-top: ${s(10)};
   border-top: 1px solid var(--line);
 `;
 
@@ -272,10 +273,10 @@ const Fact = styled.div<{ $wide?: boolean; $muted?: boolean }>`
 
 const Tile = styled.div<{ $tone?: keyof typeof TILE_TONE }>`
   min-width: 0;
-  padding: ${s(8)} ${s(12)};
+  padding: ${s(6)} ${s(10)};
   background: var(--glass);
   border: 1px solid var(--line);
-  border-radius: ${s(12)};
+  border-radius: ${s(10)};
 
   dt {
     font-size: ${s(12)};
@@ -290,8 +291,8 @@ const Tile = styled.div<{ $tone?: keyof typeof TILE_TONE }>`
   }
 
   strong {
-    font-size: ${s(18)};
-    line-height: ${s(24)};
+    font-size: ${s(16)};
+    line-height: ${s(22)};
     font-weight: 700;
     color: ${({ $tone }) => ($tone ? TILE_TONE[$tone] : "var(--ink)")};
     overflow-wrap: anywhere;

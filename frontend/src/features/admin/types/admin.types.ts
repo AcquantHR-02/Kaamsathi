@@ -20,6 +20,27 @@ export interface Dashboard {
   generatedAt: string;
 }
 
+/** BACKEND_REQUESTS #24 (not shipped yet): one point per IST day, oldest first, zero-filled. */
+export type TrendDays = 7 | 30 | 90;
+
+export interface TrendPoint {
+  date: string; // yyyy-MM-dd (IST day)
+  seekers: number;
+  companyOwners: number;
+  recruiters: number;
+  applications: number;
+  jobsPosted: number;
+  paymentsApproved: number;
+  revenueRupees: number;
+}
+
+export interface DashboardTrends {
+  days: TrendDays;
+  from: string;
+  to: string;
+  points: TrendPoint[];
+}
+
 /** One successful admin write (method + path; no request bodies are stored). */
 export interface AuditLogEntry {
   id: string;
@@ -37,11 +58,20 @@ export interface AuditLogEntry {
   targetLabel: string | null;
   status: number;
   createdAt: string;
+  /** Short safe summary, e.g. "PENDING → VERIFIED" or "Reason: …" (#23); null on old rows. */
+  details: string | null;
 }
 
 export interface AuditLogParams {
   adminId?: string;
   targetId?: string;
+  /** USER | COMPANY | JOB | PAYMENT | PLAN | SKILL | CITY | INDUSTRY | JOB_CATEGORY */
+  targetType?: string;
+  /** Comma-separated action codes, e.g. "COMPANY_VERIFIED,JOB_BLOCKED". */
+  action?: string;
+  /** IST calendar dates (yyyy-MM-dd), both inclusive. */
+  from?: string;
+  to?: string;
   page?: number;
   size?: number;
 }
@@ -78,6 +108,9 @@ export interface UsersParams {
   excludeSelf?: boolean;
   role?: Role;
   status?: UserStatus;
+  /** Joined between (IST dates, yyyy-MM-dd, inclusive). */
+  from?: string;
+  to?: string;
   page?: number;
   size?: number;
 }

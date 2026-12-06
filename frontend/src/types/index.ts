@@ -26,7 +26,17 @@ export interface NamedRef {
   name: string;
 }
 
-export type Role = "SEEKER" | "COMPANY_OWNER" | "RECRUITER" | "ADMIN";
+/**
+ * EmployerScore (job cards, job page, company page). newEmployer = fewer than 10 applications counted in the
+ * last 90 days → no % yet. Otherwise "Replies to {replyRatePercent}% of applicants within 4 days".
+ */
+export interface EmployerScore {
+  replyRatePercent: number | null;
+  basedOnApplications: number;
+  newEmployer: boolean;
+}
+
+export type Role ="SEEKER" | "COMPANY_OWNER" | "RECRUITER" | "ADMIN";
 
 export type UserStatus = "UNVERIFIED" | "ACTIVE" | "SUSPENDED";
 

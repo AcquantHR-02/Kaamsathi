@@ -7,7 +7,10 @@ import { Search } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
 import DataTable, { FillerRows, rowOpenProps, TableScroll } from "@/components/ui/DataTable";
+import DateRangeFilter from "@/components/ui/DateRangeFilter";
 import ErrorState from "@/components/ui/ErrorState";
+import FiltersButton, { FilterField } from "@/components/ui/FiltersButton";
+import HoverSelect from "@/components/ui/HoverSelect";
 import Pager from "@/components/ui/Pager";
 import RowAction from "@/components/ui/RowAction";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -15,7 +18,7 @@ import TabStrip from "@/components/ui/TabStrip";
 import Toolbar from "@/components/ui/Toolbar";
 import { useAdminsQuery, useDashboardQuery, type Dashboard } from "@/features/admin";
 import { useAuth } from "@/features/auth";
-import { daysLabel, formatDate, formatShortDate } from "@/lib/format";
+import { daysLabel, formatDate, formatShortDate, istDate } from "@/lib/format";
 import { initials } from "@/lib/initials";
 import { usePagedList } from "@/lib/usePagedList";
 import { s } from "@/styles/scale";
@@ -61,15 +64,25 @@ export default function AdminCompanies() {
   const tab: Tab = statusParam === "ALL" ? "ALL" : isCompanyStatus(statusParam) ? statusParam : "PENDING";
   const isQueue = tab === "PENDING";
   const q = params.get("q") ?? "";
+  const from = params.get("from") ?? undefined;
+  const to = params.get("to") ?? undefined;
+  const planParam = params.get("plan");
+  // Pending companies never have a plan: the filter only applies to the other tabs.
+  const plan = !isQueue && (planParam === "ACTIVE" || planParam === "NONE") ? planParam : undefined;
   const page = Math.max(0, Number(params.get("page")) || 0);
 
   const queue = usePendingCompaniesQuery(undefined, { skip: !isQueue });
   const list = useAdminCompaniesQuery(
-    { status: tab === "ALL" ? undefined : tab, q: q || undefined, page, size: PAGE_SIZE },
+    { status: tab === "ALL" ? undefined : tab, q: q || undefined, from, to, plan, page, size: PAGE_SIZE },
     { skip: isQueue },
   );
   const needle = q.toLowerCase();
-  const queueShown = queue.data?.filter((c) => !needle || c.name.toLowerCase().includes(needle));
+  const queueShown = queue.data?.filter((c) => {
+    const day = istDate(c.createdAt);
+    return (!needle || c.name.toLowerCase().includes(needle)) && (!from || day >= from) && (!to || day <= to);
+  });
+  const popoverCount = (from || to ? 1 : 0) + (plan ? 1 : 0);
+  const filtered = !!q || popoverCount > 0;
   const queuePager = usePagedList(queueShown, PAGE_SIZE);
 
   const { data: dashboard } = useDashboardQuery();
@@ -116,12 +129,41 @@ export default function AdminCompanies() {
 
       <Toolbar
         start={
-          <TabStrip<Tab>
-            label="Company status"
-            items={TABS.map((t) => ({ key: t.key, label: t.label, count: dashboard && t.count(dashboard.companies) }))}
-            value={tab}
-            onChange={(key) => update({ status: key })}
-          />
+          <>
+            <TabStrip<Tab>
+              label="Company status"
+              items={TABS.map((t) => ({
+                key: t.key,
+                label: t.label,
+                // Counts are platform-wide: hidden while filtered, so they never look wrong.
+                count: dashboard && !popoverCount ? t.count(dashboard.companies) : undefined,
+              }))}
+              value={tab}
+              onChange={(key) => update({ status: key })}
+            />
+            <FiltersButton
+              count={popoverCount}
+              onClear={() => update({ from: undefined, to: undefined, plan: undefined })}
+            >
+              <FilterField label="Registered">
+                <DateRangeFilter stacked label="Registered" from={from} to={to} onChange={(range) => update(range)} />
+              </FilterField>
+              {!isQueue && (
+                <FilterField label="Plan">
+                  <HoverSelect
+                    aria-label="Plan"
+                    value={plan ?? ""}
+                    options={[
+                      { value: "", label: "Any plan" },
+                      { value: "ACTIVE", label: "Paid plan running" },
+                      { value: "NONE", label: "Free tier" },
+                    ]}
+                    onChange={(value) => update({ plan: value })}
+                  />
+                </FilterField>
+              )}
+            </FiltersButton>
+          </>
         }
         end={
           <Input
@@ -174,16 +216,20 @@ export default function AdminCompanies() {
                 ) : !rows?.length ? (
                   <tr>
                     <EmptyCell colSpan={COLUMNS}>
-                      {q ? `No companies match “${q}”.` : EMPTY[tab]}
-                      {q && (
+                      {q && !popoverCount
+                        ? `No companies match “${q}”.`
+                        : filtered
+                          ? "No companies match these filters."
+                          : EMPTY[tab]}
+                      {filtered && (
                         <Button
                           type="link"
                           onClick={() => {
                             setSearch("");
-                            update({ q: undefined });
+                            update({ q: undefined, from: undefined, to: undefined, plan: undefined });
                           }}
                         >
-                          Clear search
+                          Clear filters
                         </Button>
                       )}
                     </EmptyCell>

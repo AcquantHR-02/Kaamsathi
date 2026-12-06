@@ -17,6 +17,7 @@ import {
   DrawerTiles,
   type NoticeTone,
 } from "@/components/ui/DrawerParts";
+import ReasonDialog from "@/components/ui/ReasonDialog";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { AdminHistory, UserDetailModal } from "@/features/admin";
 import { formatCount, formatDate, formatDateTimeYear } from "@/lib/format";
@@ -33,7 +34,6 @@ import {
 } from "../api/companyApi";
 import type { Company, CompanyMember } from "../types/company.types";
 import { COMPANY_STATUS, companyLogoUrl } from "../utils/companyLabels";
-import CompanyReasonDialog from "./CompanyReasonDialog";
 import TransferOwnershipDialog, { transferCandidates } from "./TransferOwnershipDialog";
 
 // Review (PENDING) and manage (every other status) in one right drawer: templates 03-company/AdminCompanies
@@ -395,7 +395,7 @@ function CompanyActions({ company, isMainAdmin, onReviewed }: CompanyActionsProp
         </>
       )}
 
-      <CompanyReasonDialog
+      <ReasonDialog
         open={dialog === "reject"}
         icon={<X />}
         title="Reject this company?"
@@ -416,9 +416,9 @@ function CompanyActions({ company, isMainAdmin, onReviewed }: CompanyActionsProp
         onCancel={() => setDialog(null)}
       >
         <p>The owner can fix the details and send them again.</p>
-      </CompanyReasonDialog>
+      </ReasonDialog>
 
-      <CompanyReasonDialog
+      <ReasonDialog
         open={dialog === "suspend"}
         icon={<Ban />}
         title="Suspend this company?"
@@ -441,9 +441,9 @@ function CompanyActions({ company, isMainAdmin, onReviewed }: CompanyActionsProp
           <li>The team can still sign in but can&apos;t post or change anything.</li>
           <li>Its plan is kept. You can undo this any time.</li>
         </ul>
-      </CompanyReasonDialog>
+      </ReasonDialog>
 
-      <CompanyReasonDialog
+      <ReasonDialog
         open={dialog === "close"}
         icon={<Lock />}
         title="Close this company for good?"
@@ -468,7 +468,7 @@ function CompanyActions({ company, isMainAdmin, onReviewed }: CompanyActionsProp
             <b>This can&apos;t be undone.</b>
           </li>
         </ul>
-      </CompanyReasonDialog>
+      </ReasonDialog>
 
       {detail && (
         <TransferOwnershipDialog company={detail} open={dialog === "transfer"} onClose={() => setDialog(null)} />

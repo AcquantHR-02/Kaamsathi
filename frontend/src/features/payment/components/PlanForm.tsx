@@ -287,7 +287,7 @@ const Picks = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: ${s(6)};
-  margin-top: -${s(2)};
+  margin-top: calc(-1 * ${s(2)});
 `;
 
 const Pick = styled.button<{ $on: boolean }>`

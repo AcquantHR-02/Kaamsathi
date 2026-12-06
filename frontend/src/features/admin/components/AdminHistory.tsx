@@ -7,7 +7,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import { formatDateTime } from "@/lib/format";
 import { s } from "@/styles/scale";
 import { useAuditLogQuery } from "../api/adminApi";
-import { describeAudit } from "../utils/auditAction";
+import { AUDIT_BADGE_WIDTH, describeAudit } from "../utils/auditAction";
 
 const HISTORY_SIZE = 5;
 
@@ -48,9 +48,13 @@ export default function AdminHistory({
             const { label, tone } = describeAudit(entry);
             return (
               <li key={entry.id}>
-                <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
-                <StatusBadge tone={tone}>{label}</StatusBadge>
-                <span>by {entry.adminEmail ?? "a deleted admin"}</span>
+                <StatusBadge tone={tone} width={AUDIT_BADGE_WIDTH}>
+                  {label}
+                </StatusBadge>
+                <div>
+                  <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
+                  <span title={entry.adminEmail ?? undefined}>by {entry.adminEmail ?? "a deleted admin"}</span>
+                </div>
               </li>
             );
           })}
@@ -65,12 +69,13 @@ const Events = styled.ul`
   margin: 0;
   padding: 0;
 
+  /* Badge (fixed width) | when + who stacked: the email gets the whole remaining width instead of being cut. */
   li {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: ${s(10)};
-    min-width: 0;
-    padding: ${s(6)} 0;
+    gap: ${s(12)};
+    padding: ${s(8)} 0;
     font-size: ${s(13)};
     line-height: ${s(18)};
   }
@@ -79,15 +84,19 @@ const Events = styled.ul`
     border-top: 1px solid var(--line);
   }
 
+  li > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   time {
-    flex: none;
     font-family: var(--font-mono);
     font-size: ${s(12)};
     color: var(--faint);
   }
 
-  li > span:last-child {
-    min-width: 0;
+  li > div > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

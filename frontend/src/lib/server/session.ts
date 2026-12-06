@@ -37,6 +37,15 @@ export function readTokens(request: NextRequest) {
 }
 
 /**
+ * Visitor IP for the backend's per-IP rate limits (login, search). Without it every visitor looks like this
+ * server and all share one limit. The backend trusts the header only from internal proxies (us).
+ */
+export function visitorIpHeader(request: NextRequest): Record<string, string> {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return ip ? { "X-Forwarded-For": ip } : {};
+}
+
+/**
  * Role claim of the access JWT, read WITHOUT checking the signature. Only for optimistic UX
  * redirects (proxy.ts); every API call is still verified by the backend.
  */

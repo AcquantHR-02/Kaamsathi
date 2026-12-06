@@ -60,8 +60,23 @@ export function daysSince(iso: string, now = new Date()): number {
   return Math.max(0, Math.round((day(now) - day(new Date(iso))) / 86_400_000));
 }
 
+/** "just now" · "12 min ago" · "3 h ago" · "2 days ago"; null after a week (the date says enough then). */
+export function timeAgo(iso: string, now = Date.now()): string | null {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days <= 7 ? `${days} ${days === 1 ? "day" : "days"} ago` : null;
+}
+
 /** "today" · "1 day" · "5 days". */
 export function daysLabel(iso: string): string {
   const days = daysSince(iso);
   return days === 0 ? "today" : `${days} ${days === 1 ? "day" : "days"}`;
 }
+
+const isoDateFmt = new Intl.DateTimeFormat("en-CA", { timeZone: IST });
+/** IST calendar date "2026-12-06": compares an instant with a date filter (same days the backend uses). */
+export const istDate = (iso: string) => isoDateFmt.format(new Date(iso));

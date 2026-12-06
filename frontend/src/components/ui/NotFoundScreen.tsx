@@ -3,7 +3,7 @@
 import { Button } from "antd";
 import styled from "styled-components";
 import { ROUTES } from "@/config/constants";
-import { s } from "@/styles/scale";
+import { dvh, s } from "@/styles/scale";
 import StateCard from "./StateCard";
 
 /** Unknown URL anywhere in the app (template 12-common/States, 404 card). */
@@ -28,7 +28,7 @@ export default function NotFoundScreen() {
 }
 
 const Page = styled.main`
-  min-height: 100dvh;
+  min-height: ${dvh(100)};
   display: grid;
   place-items: center;
   padding: 24px 16px;

@@ -9,6 +9,10 @@ export const ROUTES = {
   HOME: "/",
   LOGIN: "/login",
   REGISTER: "/register",
+  /** Register with "I'm hiring" already picked. */
+  REGISTER_COMPANY: "/register?type=company",
+  JOBS: "/jobs",
+  COMPANIES: "/companies",
   FORGOT_PASSWORD: "/forgot-password",
   RESET_PASSWORD: "/reset-password", // backend emails `${frontendUrl}/reset-password?token=…`
   ACCEPT_INVITE: "/accept-invite", // backend emails `${frontendUrl}/accept-invite?token=…`

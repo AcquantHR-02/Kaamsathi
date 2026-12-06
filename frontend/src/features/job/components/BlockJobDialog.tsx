@@ -1,18 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { App, Checkbox, Input } from "antd";
+import { App, Checkbox } from "antd";
 import { Ban } from "lucide-react";
 import styled from "styled-components";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { ReasonField } from "@/components/ui/ReasonDialog";
 import { useSuspendCompanyMutation } from "@/features/company";
 import { formatCount } from "@/lib/format";
 import { parseApiError } from "@/lib/parseApiError";
 import { s } from "@/styles/scale";
 import { useBlockJobMutation } from "../api/jobApi";
 import type { AdminJob } from "../types/job.types";
-
-const REASON_MAX = 500;
 
 type BlockJobDialogProps = {
   /** Kept by the parent while closing so the text doesn't vanish mid-fade. */
@@ -86,23 +85,18 @@ export default function BlockJobDialog({ job, open, onClose }: BlockJobDialogPro
       onCancel={close}
     >
       <Fields>
-        <label htmlFor="block-reason">Reason (shown to the company)</label>
-        <Input.TextArea
-          id="block-reason"
-          autoFocus
-          value={reason}
-          maxLength={REASON_MAX}
-          showCount
-          autoSize={{ minRows: 3, maxRows: 6 }}
+        <p>Applicants are told the job was removed.</p>
+        <ReasonField
+          label="Reason (shown to the company)"
           placeholder="e.g. Asks applicants to pay a registration fee. Jobs on Kaamsathi must never ask seekers for money."
-          onChange={(e) => setReason(e.target.value)}
+          value={reason}
+          onChange={setReason}
           disabled={busy}
         />
         <Checkbox checked={alsoSuspend} onChange={(e) => setAlsoSuspend(e.target.checked)} disabled={busy}>
           Also suspend {job?.company.name ?? "the company"}
           <Hint>Hides all its jobs and pauses the team. Can be undone; same reason is used.</Hint>
         </Checkbox>
-        <p>Applicants are told the job was removed. The action is saved in the audit log.</p>
       </Fields>
     </ConfirmDialog>
   );
@@ -111,15 +105,12 @@ export default function BlockJobDialog({ job, open, onClose }: BlockJobDialogPro
 const Fields = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${s(10)};
-
-  > label {
-    font-weight: 600;
-    color: var(--ink);
-  }
+  gap: ${s(16)};
 
   .ant-checkbox-wrapper {
-    margin-top: ${s(4)};
+    font-size: ${s(14)};
+    line-height: ${s(20)};
+    font-weight: 600;
     color: var(--ink);
   }
 `;
@@ -127,5 +118,7 @@ const Fields = styled.div`
 const Hint = styled.span`
   display: block;
   font-size: ${s(13)};
+  line-height: ${s(18)};
+  font-weight: 400;
   color: var(--muted);
 `;

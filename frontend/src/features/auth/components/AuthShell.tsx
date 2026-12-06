@@ -8,6 +8,7 @@ import Glow from "@/components/ui/Glow";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { ROUTES } from "@/config/constants";
 import { fadeRise } from "@/styles/motion";
+import { dvh, vw } from "@/styles/scale";
 import { u } from "../styles/auth.styles";
 import BrandPanel from "./BrandPanel";
 
@@ -35,8 +36,9 @@ export default function AuthShell({ children, variant = "centered", width = 460,
       <Glow tone="a" size={640} left={-200} top={-220} opacity={0.2} />
       <Glow tone="b" size={560} right={-160} bottom={-200} />
 
-      {/* Logo sits in the corner, not above the card: the card gets the full height (Register fits one screen). */}
-      <TopLeft $hideOnDesktop={variant === "split"}>
+      {/* Logo sits in the same corner on EVERY auth page (user 2026-12-06: Sign in had it inside the brand panel,
+          so it jumped between pages). Not above the card: the card gets the full height. */}
+      <TopLeft>
         <Link href={ROUTES.HOME} aria-label="Kaamsathi home">
           <BrandMark />
         </Link>
@@ -65,7 +67,7 @@ export default function AuthShell({ children, variant = "centered", width = 460,
 const Page = styled.main<{ $fitHeight: number }>`
   --u: 1px;
   position: relative;
-  min-height: 100dvh;
+  min-height: ${dvh(100)};
   /* Both axes: the glows sit partly off-screen (like the template) and must never add scroll.
      Real content still scrolls on small screens, because the page grows with it (min-height). */
   overflow: clip;
@@ -74,7 +76,7 @@ const Page = styled.main<{ $fitHeight: number }>`
      and 1.25px (big screens, so the card doesn't sit small in empty space), limited by the width
      and by the height this page needs, so it always fits one screen. */
   @media (min-width: 1024px) {
-    --u: clamp(0.8px, min(calc(100dvh / ${({ $fitHeight }) => $fitHeight}), calc(100vw / 1440)), 1.25px);
+    --u: clamp(0.8px, min(calc(${dvh(100)} / ${({ $fitHeight }) => $fitHeight}), calc(${vw(100)} / 1440)), 1.25px);
   }
 `;
 
@@ -84,11 +86,8 @@ const Corner = styled.div`
   z-index: 1;
 `;
 
-const TopLeft = styled(Corner)<{ $hideOnDesktop: boolean }>`
+const TopLeft = styled(Corner)`
   left: clamp(16px, 3vw, 32px);
-
-  /* Split layout: the brand panel already shows the logo on desktop. */
-  ${({ $hideOnDesktop }) => $hideOnDesktop && "@media (min-width: 1024px) { display: none; }"}
 `;
 
 const TopRight = styled(Corner)`
@@ -97,7 +96,7 @@ const TopRight = styled(Corner)`
 
 const Split = styled.div`
   position: relative;
-  min-height: 100dvh;
+  min-height: ${dvh(100)};
   display: flex;
   /* On wide screens the halves would drift apart and leave an empty middle; keep them together. */
   max-width: ${u(1360)};
@@ -123,7 +122,7 @@ const FormSide = styled.div`
 
 const Centered = styled.div`
   position: relative;
-  min-height: 100dvh;
+  min-height: ${dvh(100)};
   display: grid;
   place-items: center;
   /* Below 1024px the corner logo/toggle sit above the card, so it needs top clearance (24 + 40 + 24). */
@@ -135,7 +134,7 @@ const Centered = styled.div`
   }
 
   @media (min-width: 1024px) and (max-height: 700px) {
-    padding: ${u(24)} 24px;
+    padding: ${u(16)} 24px;
   }
 
   @media (max-width: 480px) {

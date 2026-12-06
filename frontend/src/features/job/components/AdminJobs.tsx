@@ -7,19 +7,22 @@ import { Search } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
 import DataTable, { FillerRows, rowOpenProps, TableScroll } from "@/components/ui/DataTable";
+import DateRangeFilter from "@/components/ui/DateRangeFilter";
 import ErrorState from "@/components/ui/ErrorState";
+import FiltersButton, { FilterField } from "@/components/ui/FiltersButton";
 import HoverSelect from "@/components/ui/HoverSelect";
 import Pager from "@/components/ui/Pager";
 import RowAction from "@/components/ui/RowAction";
 import StatusBadge from "@/components/ui/StatusBadge";
 import Toolbar from "@/components/ui/Toolbar";
+import { CompanyPicker } from "@/features/company";
 import { useAllMasterItemsQuery } from "@/features/masterdata";
 import { formatDate, formatShortDate } from "@/lib/format";
 import { parseApiError } from "@/lib/parseApiError";
 import { s } from "@/styles/scale";
 import { useAdminJobsQuery, useUnblockJobMutation } from "../api/jobApi";
-import type { AdminJob } from "../types/job.types";
-import { isJobStatus, JOB_STATUS, WORK_MODE_LABEL } from "../utils/jobLabels";
+import type { AdminJob, JobType, WorkMode } from "../types/job.types";
+import { isJobStatus, JOB_STATUS, JOB_TYPE_LABEL, WORK_MODE_LABEL } from "../utils/jobLabels";
 import BlockJobDialog from "./BlockJobDialog";
 import JobDetailDrawer from "./JobDetailDrawer";
 
@@ -48,17 +51,34 @@ export default function AdminJobs() {
   const q = params.get("q") ?? "";
   const statusParam = params.get("status");
   const status = isJobStatus(statusParam) ? statusParam : undefined;
+  const companyId = params.get("company") ?? undefined;
+  const cityId = params.get("city") ?? undefined;
+  const categoryId = params.get("category") ?? undefined;
+  const modeParam = params.get("mode");
+  const workMode = modeParam && modeParam in WORK_MODE_LABEL ? (modeParam as WorkMode) : undefined;
+  const typeParam = params.get("type");
+  const jobType = typeParam && typeParam in JOB_TYPE_LABEL ? (typeParam as JobType) : undefined;
+  const from = params.get("from") ?? undefined;
+  const to = params.get("to") ?? undefined;
   const page = Math.max(0, Number(params.get("page")) || 0);
 
   const { data, currentData, error, isLoading, isFetching, refetch } = useAdminJobsQuery({
     q: q || undefined,
     status,
+    companyId,
+    cityId,
+    categoryId,
+    workMode,
+    jobType,
+    from,
+    to,
     page,
     size: PAGE_SIZE,
   });
   // City names come from master data (incl. hidden cities: old jobs keep them).
   const { data: cities } = useAllMasterItemsQuery("cities");
   const cityName = useMemo(() => new Map(cities?.map((c) => [c.id, c.name])), [cities]);
+  const { data: categories } = useAllMasterItemsQuery("categories");
 
   /** Any filter change goes back to page 1; empty values leave the URL clean. */
   const update = (changes: Record<string, string | number | undefined>) => {
@@ -95,7 +115,16 @@ export default function AdminJobs() {
 
   const rows = data?.items;
   const totalItems = data?.totalItems ?? 0;
-  const filtered = !!(q || status);
+  const popoverCount = [cityId, categoryId, workMode, jobType, from || to].filter(Boolean).length;
+  const filtered = !!(q || status || companyId) || popoverCount > 0;
+  const clearPopover = {
+    city: undefined,
+    category: undefined,
+    mode: undefined,
+    type: undefined,
+    from: undefined,
+    to: undefined,
+  };
 
   const where = (job: AdminJob) => {
     const mode = WORK_MODE_LABEL[job.workMode];
@@ -112,12 +141,69 @@ export default function AdminJobs() {
 
       <Toolbar
         start={
-          <HoverSelect
-            aria-label="Status"
-            value={status ?? ""}
-            options={STATUS_OPTIONS}
-            onChange={(value) => update({ status: value })}
-          />
+          <>
+            <HoverSelect
+              aria-label="Status"
+              value={status ?? ""}
+              options={STATUS_OPTIONS}
+              onChange={(value) => update({ status: value })}
+            />
+            <CompanyPicker
+              value={companyId ? { id: companyId, name: params.get("companyName") ?? "Selected company" } : null}
+              onChange={(picked) => update({ company: picked?.id, companyName: picked?.name })}
+            />
+            <FiltersButton count={popoverCount} onClear={() => update(clearPopover)}>
+              <FilterField label="City">
+                <HoverSelect
+                  aria-label="City"
+                  showSearch={{ optionFilterProp: "label" }}
+                  value={cityId ?? ""}
+                  options={[
+                    { value: "", label: "Any city" },
+                    ...(cities ?? []).map((c) => ({ value: c.id, label: c.name })),
+                  ]}
+                  onChange={(value) => update({ city: value })}
+                />
+              </FilterField>
+              <FilterField label="Category">
+                <HoverSelect
+                  aria-label="Category"
+                  showSearch={{ optionFilterProp: "label" }}
+                  value={categoryId ?? ""}
+                  options={[
+                    { value: "", label: "Any category" },
+                    ...(categories ?? []).map((c) => ({ value: c.id, label: c.name })),
+                  ]}
+                  onChange={(value) => update({ category: value })}
+                />
+              </FilterField>
+              <FilterField label="Work mode">
+                <HoverSelect
+                  aria-label="Work mode"
+                  value={workMode ?? ""}
+                  options={[
+                    { value: "", label: "Any work mode" },
+                    ...Object.entries(WORK_MODE_LABEL).map(([value, label]) => ({ value, label })),
+                  ]}
+                  onChange={(value) => update({ mode: value })}
+                />
+              </FilterField>
+              <FilterField label="Job type">
+                <HoverSelect
+                  aria-label="Job type"
+                  value={jobType ?? ""}
+                  options={[
+                    { value: "", label: "Any job type" },
+                    ...Object.entries(JOB_TYPE_LABEL).map(([value, label]) => ({ value, label })),
+                  ]}
+                  onChange={(value) => update({ type: value })}
+                />
+              </FilterField>
+              <FilterField label="Posted">
+                <DateRangeFilter stacked label="Posted" from={from} to={to} onChange={(range) => update(range)} />
+              </FilterField>
+            </FiltersButton>
+          </>
         }
         end={
           <Input
@@ -176,7 +262,13 @@ export default function AdminJobs() {
                           type="link"
                           onClick={() => {
                             setSearch("");
-                            update({ q: undefined, status: undefined });
+                            update({
+                              q: undefined,
+                              status: undefined,
+                              company: undefined,
+                              companyName: undefined,
+                              ...clearPopover,
+                            });
                           }}
                         >
                           Clear filters

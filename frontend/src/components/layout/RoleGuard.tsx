@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Skeleton } from "antd";
 import styled from "styled-components";
+import { dvh } from "@/styles/scale";
 import { ROLE_HOME, ROUTES } from "@/config/constants";
 import { useAuth } from "@/features/auth";
 import type { CurrentUser, Role } from "@/types";
@@ -40,7 +41,7 @@ export default function RoleGuard({ roles, children }: RoleGuardProps) {
 }
 
 const Waiting = styled.div`
-  min-height: 100dvh;
+  min-height: ${dvh(100)};
   padding: 40px;
   background: var(--bg);
 `;

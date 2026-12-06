@@ -52,39 +52,57 @@ export default function ConfirmDialog({
         width={480}
         centered
         destroyOnHidden
-        rootClassName="ks-confirm"
+        rootClassName={DIALOG_CLASS}
         // Head goes in AntD's own title slot: that's what names the dialog for screen readers
         // (a custom aria-labelledby on Modal is ignored).
-        title={
-          <Head>
-            <IconTile aria-hidden>{icon}</IconTile>
-            <div>
-              <Title>{title}</Title>
-              {subject && <Subject>{subject}</Subject>}
-            </div>
-          </Head>
-        }
+        title={<DialogHead icon={icon} title={title} subject={subject} />}
       >
         <Body>
           {children && <Consequences>{children}</Consequences>}
 
-          <Buttons>
+          <DialogButtons>
             <Button onClick={onCancel} disabled={loading}>
               {cancelText}
             </Button>
             <Button type="primary" danger onClick={onConfirm} loading={loading} disabled={confirmDisabled}>
               {confirmText}
             </Button>
-          </Buttons>
+          </DialogButtons>
         </Body>
       </Modal>
     </>
   );
 }
 
+/** Root class every popup uses (pass to Modal `rootClassName`, and render `<DialogStyles />` once). */
+export const DIALOG_CLASS = "ks-dialog";
+
+type DialogHeadProps = {
+  icon: React.ReactNode;
+  title: string;
+  subject?: React.ReactNode;
+  /** "danger" = red tile (destructive confirm); "calm" = violet (read-only / info popups). */
+  tone?: "danger" | "calm";
+};
+
+/** Popup header: icon tile + title + subject. Put it in Modal's `title` so it names the dialog. */
+export function DialogHead({ icon, title, subject, tone = "danger" }: DialogHeadProps) {
+  return (
+    <Head>
+      <IconTile aria-hidden $tone={tone}>
+        {icon}
+      </IconTile>
+      <div>
+        <Title>{title}</Title>
+        {subject && <Subject>{subject}</Subject>}
+      </div>
+    </Head>
+  );
+}
+
 // AntD renders the modal in a portal, so its card is styled through the root class.
-const DialogStyles = createGlobalStyle`
-  .ks-confirm .ant-modal-content {
+export const DialogStyles = createGlobalStyle`
+  .${DIALOG_CLASS} .ant-modal-content {
     padding: ${s(28)};
     border-radius: ${s(24)};
     background: var(--surface);
@@ -92,15 +110,19 @@ const DialogStyles = createGlobalStyle`
     box-shadow: var(--shadow);
   }
 
-  .ks-confirm .ant-modal-header {
+  .${DIALOG_CLASS} .ant-modal-header {
     margin-bottom: ${s(16)};
     background: transparent;
   }
 
-  .ks-confirm .ant-modal-title {
+  .${DIALOG_CLASS} .ant-modal-title {
     font-weight: inherit;
     font-size: inherit;
     line-height: inherit;
+  }
+
+  .${DIALOG_CLASS} .ant-modal-footer {
+    margin-top: ${s(20)};
   }
 `;
 
@@ -116,15 +138,15 @@ const Head = styled.div`
   gap: ${s(14)};
 `;
 
-const IconTile = styled.span`
+const IconTile = styled.span<{ $tone: "danger" | "calm" }>`
   flex: none;
   width: ${s(48)};
   height: ${s(48)};
   border-radius: ${s(14)};
   display: grid;
   place-items: center;
-  background: var(--badt);
-  color: var(--bad);
+  background: ${({ $tone }) => ($tone === "danger" ? "var(--badt)" : "var(--vt)")};
+  color: ${({ $tone }) => ($tone === "danger" ? "var(--bad)" : "var(--av)")};
 
   svg {
     width: ${s(22)};
@@ -168,8 +190,46 @@ const Consequences = styled.div`
   }
 `;
 
-const Buttons = styled.div`
+/* Compact like the rest of the signed-in UI (header buttons 36): 40px, not the 48px auth size. */
+export const DialogButtons = styled.div`
   display: flex;
   justify-content: flex-end;
   gap: ${s(10)};
+  margin-top: ${s(4)};
+
+  .ant-btn {
+    height: ${s(40)};
+    padding: 0 ${s(18)};
+    border-radius: ${s(12)};
+    font-size: ${s(14)};
+    font-weight: 600;
+  }
+`;
+
+/**
+ * One field inside a dialog (label + control + optional meta row), so every popup's fields look the same.
+ * Controls are 40px (template 12-common/ConfirmDialogs uses 14/20 text).
+ */
+export const DialogField = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${s(8)};
+
+  > label {
+    font-size: ${s(14)};
+    line-height: ${s(20)};
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .ant-select {
+    height: ${s(40)};
+    font-size: ${s(14)};
+  }
+
+  .ant-select .ant-select-selector,
+  .ant-input-affix-wrapper,
+  > .ant-input {
+    border-radius: ${s(12)};
+  }
 `;

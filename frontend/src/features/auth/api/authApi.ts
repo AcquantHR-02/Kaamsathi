@@ -1,3 +1,4 @@
+import { getSession, setSession } from "@/lib/session";
 import { baseApi } from "@/store/baseApi";
 import type { CurrentUser } from "@/types";
 import type {
@@ -10,6 +11,7 @@ import type {
   ResetPreview,
   SignupKind,
   SignupRequest,
+  UpdateMeRequest,
   VerifyEmailRequest,
 } from "../types/auth.types";
 
@@ -58,8 +60,40 @@ export const authApi = baseApi.injectEndpoints({
     acceptInvite: builder.mutation<CurrentUser, AcceptInviteRequest>({
       query: (body) => ({ url: "/auth/invites/accept", method: "POST", body }),
     }),
+    /** Any role: change my display name (1–100 chars). */
+    updateMe: builder.mutation<CurrentUser, UpdateMeRequest>({
+      query: (body) => ({ url: "/auth/me", method: "PUT", body }),
+      onQueryStarted: syncSession,
+    }),
+    /** Multipart part `file`: jpeg / png / webp ≤ 2 MB. */
+    changePhoto: builder.mutation<CurrentUser, File>({
+      query: (file) => {
+        const body = new FormData();
+        body.append("file", file);
+        return { url: "/auth/me/photo", method: "PUT", body };
+      },
+      onQueryStarted: syncSession,
+    }),
+    /** 204. */
+    removePhoto: builder.mutation<void, void>({
+      query: () => ({ url: "/auth/me/photo", method: "DELETE" }),
+      async onQueryStarted(_, { queryFulfilled }) {
+        const ok = await queryFulfilled.then(
+          () => true,
+          () => false,
+        );
+        const me = getSession();
+        if (ok && me) setSession({ ...me, photoFileId: null });
+      },
+    }),
   }),
 });
+
+/** The reply is the updated me: shell avatar / name (and other tabs) follow without a reload. */
+async function syncSession(_: unknown, { queryFulfilled }: { queryFulfilled: Promise<{ data: CurrentUser }> }) {
+  const result = await queryFulfilled.catch(() => null);
+  if (result) setSession(result.data);
+}
 
 export const {
   useLoginMutation,
@@ -72,4 +106,7 @@ export const {
   useResetPreviewQuery,
   useInvitePreviewQuery,
   useAcceptInviteMutation,
+  useUpdateMeMutation,
+  useChangePhotoMutation,
+  useRemovePhotoMutation,
 } = authApi;

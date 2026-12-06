@@ -7,7 +7,9 @@ import { Copy, Search, UserPlus } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
 import DataTable, { FillerRows, rowOpenProps, TableScroll } from "@/components/ui/DataTable";
+import DateRangeFilter from "@/components/ui/DateRangeFilter";
 import ErrorState from "@/components/ui/ErrorState";
+import FiltersButton, { FilterField } from "@/components/ui/FiltersButton";
 import HoverSelect from "@/components/ui/HoverSelect";
 import Toolbar from "@/components/ui/Toolbar";
 import Pager from "@/components/ui/Pager";
@@ -16,6 +18,7 @@ import TabStrip from "@/components/ui/TabStrip";
 import { useAuth } from "@/features/auth";
 import { formatCount, formatDate } from "@/lib/format";
 import { initials } from "@/lib/initials";
+import { userPhotoUrl } from "@/lib/userPhoto";
 import { s } from "@/styles/scale";
 import type { Role } from "@/types";
 import { useAdminsQuery, useDashboardQuery, useUsersQuery } from "../api/adminApi";
@@ -55,12 +58,16 @@ export default function AdminUsers() {
   const statusParam = params.get("status");
   const role = isRole(roleParam) ? roleParam : undefined;
   const status = isUserStatus(statusParam) ? statusParam : undefined;
+  const from = params.get("from") ?? undefined;
+  const to = params.get("to") ?? undefined;
   const page = Math.max(0, Number(params.get("page")) || 0);
 
   const { data, currentData, error, isLoading, isFetching, refetch } = useUsersQuery({
     q: q || undefined,
     role,
     status,
+    from,
+    to,
     page,
     size: PAGE_SIZE,
   });
@@ -94,6 +101,7 @@ export default function AdminUsers() {
   const searchRef = useRef<InputRef>(null);
 
   // "/" jumps to search from anywhere on the page (GitHub / Gmail habit), unless the admin is typing somewhere.
+  // No visible hint (user found it noisy); aria-keyshortcuts still announces it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -128,10 +136,10 @@ export default function AdminUsers() {
     return undefined;
   };
 
-  const filtered = !!(q || role || status);
+  const filtered = !!(q || role || status || from || to);
   const clearFilters = () => {
     setSearch("");
-    update({ q: undefined, role: undefined, status: undefined });
+    update({ q: undefined, role: undefined, status: undefined, from: undefined, to: undefined });
   };
   const [adminsOpen, setAdminsOpen] = useState(false);
 
@@ -179,6 +187,11 @@ export default function AdminUsers() {
               options={statusOptions}
               onChange={(value) => update({ status: value })}
             />
+            <FiltersButton count={from || to ? 1 : 0} onClear={() => update({ from: undefined, to: undefined })}>
+              <FilterField label="Joined">
+                <DateRangeFilter stacked label="Joined" from={from} to={to} onChange={(range) => update(range)} />
+              </FilterField>
+            </FiltersButton>
           </>
         }
         end={
@@ -186,12 +199,6 @@ export default function AdminUsers() {
             ref={searchRef}
             allowClear
             prefix={<Search size={16} aria-hidden />}
-            // Always rendered: AntD remounts the input (losing focus) when a suffix appears / disappears.
-            suffix={
-              <Kbd aria-hidden="true" $hidden={!!search}>
-                /
-              </Kbd>
-            }
             placeholder="Search by name or email"
             aria-label="Search by name or email"
             aria-keyshortcuts="/"
@@ -256,7 +263,7 @@ export default function AdminUsers() {
                     <tr key={u.id} {...rowOpenProps(() => openDetail(u), `Open ${u.fullName ?? u.email}`)}>
                       <td>
                         <NameCell>
-                          <RowAvatar src={u.photoFileId ? `/api/users/${u.id}/photo` : undefined} alt="">
+                          <RowAvatar src={userPhotoUrl(u)} alt="">
                             {initials(u.fullName ?? u.email)}
                           </RowAvatar>
                           {/* Opens the details; old accounts without a name still get a clickable label. */}
@@ -496,20 +503,6 @@ const NameButton = styled.button`
     outline-offset: 2px;
     border-radius: 4px;
   }
-`;
-
-const Kbd = styled.kbd<{ $hidden: boolean }>`
-  display: ${({ $hidden }) => ($hidden ? "none" : "inline-block")};
-  min-width: ${s(20)};
-  padding: 0 ${s(5)};
-  border-radius: ${s(5)};
-  border: 1px solid var(--line);
-  background: var(--sunken);
-  font-family: var(--font-mono);
-  font-size: ${s(11)};
-  line-height: ${s(18)};
-  text-align: center;
-  color: var(--muted);
 `;
 
 const NewThisWeek = styled.span`

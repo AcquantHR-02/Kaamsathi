@@ -17,8 +17,9 @@ import {
 } from "@/components/ui/DrawerParts";
 import styled from "styled-components";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { formatDate, formatDateTime, formatDateTimeYear } from "@/lib/format";
+import { formatDateTime, formatDateTimeYear } from "@/lib/format";
 import { initials } from "@/lib/initials";
+import { userPhotoUrl } from "@/lib/userPhoto";
 import { s } from "@/styles/scale";
 import { useUserDetailQuery } from "../api/adminApi";
 import type { AdminUser, AdminUserDetail } from "../types/admin.types";
@@ -75,8 +76,7 @@ function stateNotice(
   failed: number,
   lockedReason?: string,
 ): Notice | null {
-  if (user.status === "SUSPENDED")
-    return { tone: "bad", text: "Suspended — this person can't sign in. Unsuspend to give access back." };
+  // Suspended: no notice (user 2026-12-06) — the red "Suspended" badge and the Unsuspend button already say it.
   if (locked && lockedUntil)
     return {
       tone: "bad",
@@ -110,7 +110,7 @@ export function UserDetails({
   const failedLogins = detail?.security.failedLogins ?? 0;
   const lockedUntil = detail?.security.lockedUntil ?? null;
   const locked = lockedUntil !== null && Date.parse(lockedUntil) > openedAt;
-  const photoUrl = user.photoFileId ? `/api/users/${user.id}/photo` : undefined;
+  const photoUrl = userPhotoUrl(user);
   const notice = stateNotice(user, locked, lockedUntil, failedLogins, lockedReason);
 
   return (
@@ -119,21 +119,16 @@ export function UserDetails({
         <DrawerProfile
           // Same-origin BFF route streams the image with the session cookie: no blob URL needed.
           avatar={
-            <Avatar size={52} src={photoUrl} alt="">
+            <Avatar size={44} src={photoUrl} alt="">
               {initials(user.fullName ?? user.email)}
             </Avatar>
           }
           title={user.fullName ?? user.email}
+          // Joined + company live in "Account" below; repeating them here cost a line (user: compact).
           sub={
-            <>
-              <Typography.Text copyable={{ text: user.email, tooltips: ["Copy email", "Copied"] }}>
-                {user.email}
-              </Typography.Text>
-              <div>
-                Joined {formatDate(user.createdAt)}
-                {company && <> · {company.name}</>}
-              </div>
-            </>
+            <Typography.Text copyable={{ text: user.email, tooltips: ["Copy email", "Copied"] }}>
+              {user.email}
+            </Typography.Text>
           }
           badges={
             <>
@@ -207,11 +202,8 @@ export function UserDetails({
           </TilesOrState>
         </DrawerSection>
 
-        <AdminHistory
-          targetId={user.id}
-          emptyText="No admin actions on this account yet."
-          size={wide ? 3 : undefined}
-        />
+        {/* Last 3 only: the full trail is one click away in Audit log. */}
+        <AdminHistory targetId={user.id} emptyText="No admin actions on this account yet." size={3} />
       </Column>
     </Layout>
   );
@@ -291,14 +283,14 @@ const Layout = styled.div<{ $wide: boolean }>`
   display: ${({ $wide }) => ($wide ? "grid" : "flex")};
   ${({ $wide }) =>
     $wide
-      ? `grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${s(24)}; align-items: start;`
+      ? `grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${s(20)}; align-items: start;`
       : "flex-direction: column;"}
-  ${({ $wide }) => !$wide && `gap: ${s(12)};`}
+  ${({ $wide }) => !$wide && `gap: ${s(10)};`}
 `;
 
 const Column = styled.div<{ $wide: boolean }>`
   display: ${({ $wide }) => ($wide ? "flex" : "contents")};
   flex-direction: column;
-  gap: ${s(12)};
+  gap: ${s(10)};
   min-width: 0;
 `;

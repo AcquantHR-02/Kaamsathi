@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { StoreProvider, StyledComponentsRegistry, THEME_INIT_SCRIPT, ThemeProvider } from "@/lib";
+import { ZOOM_INIT_SCRIPT } from "@/lib/displayZoom";
 import { fontVariables } from "@/styles/fonts";
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: THEME_INIT_SCRIPT sets data-theme before React hydrates.
+    // suppressHydrationWarning: THEME_INIT_SCRIPT / ZOOM_INIT_SCRIPT set data-theme and --zoom before React hydrates.
     <html
       lang="en-IN"
       className={fontVariables}
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: ZOOM_INIT_SCRIPT }} />
       </head>
       {/* suppressHydrationWarning: browser extensions (e.g. ColorZilla's cz-shortcut-listen) add body attributes. */}
       <body suppressHydrationWarning>

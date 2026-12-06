@@ -1,15 +1,27 @@
-import type { Role, UserStatus } from "@/types";
+import type { EmployerScore, Role, UserStatus } from "@/types";
 
 // Mirrors backend company DTOs (company/dto, admin/dto).
+
+export type { EmployerScore };
 
 /** PENDING → VERIFIED | REJECTED; VERIFIED ⇄ SUSPENDED (admin, undoable); any → CLOSED (final, never deleted). */
 export type CompanyStatus = "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED" | "CLOSED";
 
-/** Public reply badge: "Replies to X% within 4 days" or "New employer" (< 10 applications). */
-export interface EmployerScore {
-  replyRatePercent: number | null;
-  basedOnApplications: number;
-  newEmployer: boolean;
+/** PublicCompanyResponse: GET /api/companies/{id}, no sign-in, VERIFIED companies only (else 404). */
+export interface PublicCompany {
+  id: string;
+  name: string;
+  industry: string | null;
+  size: string | null;
+  location: string | null;
+  website: string | null;
+  /** null = no logo; image at /api/companies/{id}/logo. */
+  logoFileId: string | null;
+  responseScore: EmployerScore;
+  /** ACTIVE, not expired. */
+  liveJobs: number;
+  /** Registered on Kaamsathi. */
+  memberSince: string;
 }
 
 /** UserBrief: a company's owner / team member (admin replies only). */
@@ -73,6 +85,19 @@ export interface AdminCompaniesParams {
   status?: CompanyStatus;
   /** Name contains. */
   q?: string;
+  /** Registered between (IST dates, yyyy-MM-dd, inclusive). */
+  from?: string;
+  to?: string;
+  /** ACTIVE = a paid plan is running now (grace included); NONE = free tier. */
+  plan?: "ACTIVE" | "NONE";
+  page?: number;
+  size?: number;
+}
+
+/** GET /api/companies (#26): public list of VERIFIED companies, most live jobs first. */
+export interface PublicCompaniesParams {
+  q?: string;
+  industryId?: string;
   page?: number;
   size?: number;
 }
