@@ -9,6 +9,7 @@ import {
   refreshTokens,
   setSessionCookies,
   type TokenResponse,
+  visitorIpHeader,
 } from "@/lib/server/session";
 
 // Forwards every /api/* call (except the login/logout routes, which are more specific) to the
@@ -33,7 +34,7 @@ async function forward(request: NextRequest, ctx: RouteContext<"/api/[...path]">
   const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
 
   const send = (accessToken?: string) => {
-    const headers = new Headers();
+    const headers = new Headers(visitorIpHeader(request));
     for (const name of FORWARDED_HEADERS) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);

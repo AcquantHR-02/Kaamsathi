@@ -47,10 +47,11 @@ const Start = styled.div`
   }
 `;
 
-/* Search: fixed comfortable width; takes the whole row on narrow screens. */
+/* Search: grows to a comfortable 320 but wraps only below 200 (flex-basis decides wrapping, so it starts small:
+   extra filters on the left squeeze the search instead of pushing it to a second row). Full row on phones. */
 const End = styled.div`
-  flex: 0 1 ${s(320)};
-  min-width: ${s(200)};
+  flex: 1 1 ${s(200)};
+  max-width: ${s(320)};
   margin-left: auto;
 
   @media (max-width: 640px) {

@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import styled from "styled-components";
 import { FIT_ROW_HEIGHT } from "@/components/ui/DataTable";
 import ErrorState from "@/components/ui/ErrorState";
+import HoverSelect from "@/components/ui/HoverSelect";
 import Pager from "@/components/ui/Pager";
 import StatusBadge from "@/components/ui/StatusBadge";
 import Toolbar from "@/components/ui/Toolbar";
@@ -26,27 +27,79 @@ type List = (typeof MASTER_LISTS)[number];
 
 const PAGE_SIZE = 10;
 
+type Shown = "" | "ACTIVE" | "HIDDEN";
+const SHOWN_OPTIONS: { value: Shown; label: string }[] = [
+  { value: "", label: "All statuses" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "HIDDEN", label: "Hidden" },
+];
+
 type MasterListProps = {
   list: List;
   /** Tab switcher from the page, shown on the left of the toolbar row (compact layout). */
   tabs: React.ReactNode;
 };
 
-/** Toolbar (tabs + search) and the list with inline rename and Hide/Show (no confirm: both are undoable). */
+/** Toolbar (tabs, status + state filters, search) and the list with inline rename and Hide/Show (no confirm: both are undoable). */
 export default function MasterList({ list, tabs }: MasterListProps) {
   const { data, error, isLoading, refetch } = useAllMasterItemsQuery(list.kind);
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const isCity = list.kind === "cities";
 
+  const [shown, setShown] = useState<Shown>("");
+  const [state, setState] = useState("");
+
+  // Whole list is loaded (admin /all), so every filter runs here, instantly.
   const q = query.trim().toLowerCase();
-  const items = q ? data?.filter((i) => i.name.toLowerCase().includes(q) || i.state?.toLowerCase().includes(q)) : data;
+  const items = data?.filter(
+    (i) =>
+      (!shown || i.active === (shown === "ACTIVE")) &&
+      (!state || i.state === state) &&
+      (!q || i.name.toLowerCase().includes(q) || i.state?.toLowerCase().includes(q)),
+  );
   const pager = usePagedList(items, PAGE_SIZE);
+  const filtered = !!(q || shown || state);
+  const states = isCity
+    ? [...new Set(data?.map((i) => i.state).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b))
+    : [];
+
+  const clearFilters = () => {
+    setQuery("");
+    setShown("");
+    setState("");
+    pager.setPage(0);
+  };
 
   return (
     <>
       <Toolbar
-        start={tabs}
+        start={
+          <>
+            {tabs}
+            <HoverSelect<Shown>
+              aria-label="Status"
+              value={shown}
+              options={SHOWN_OPTIONS}
+              onChange={(value) => {
+                setShown(value);
+                pager.setPage(0);
+              }}
+            />
+            {isCity && (
+              <HoverSelect<string>
+                aria-label="State"
+                showSearch
+                value={state}
+                options={[{ value: "", label: "All states" }, ...states.map((x) => ({ value: x, label: x }))]}
+                onChange={(value) => {
+                  setState(value);
+                  pager.setPage(0);
+                }}
+              />
+            )}
+          </>
+        }
         end={
           <Input
             allowClear
@@ -86,9 +139,16 @@ export default function MasterList({ list, tabs }: MasterListProps) {
             ) : !items?.length ? (
               <Empty role="row">
                 <span role="cell">
-                  {q
-                    ? `No ${list.label.toLowerCase()} match “${query.trim()}”.`
-                    : `No ${list.label.toLowerCase()} yet.`}
+                  {!filtered
+                    ? `No ${list.label.toLowerCase()} yet.`
+                    : q && !shown && !state
+                      ? `No ${list.label.toLowerCase()} match “${query.trim()}”.`
+                      : `No ${list.label.toLowerCase()} match these filters.`}
+                  {filtered && (
+                    <Button type="link" onClick={clearFilters}>
+                      Clear filters
+                    </Button>
+                  )}
                 </span>
               </Empty>
             ) : (

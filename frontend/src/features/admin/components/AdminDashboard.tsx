@@ -1,93 +1,114 @@
 "use client";
 
-import { Skeleton } from "antd";
+import { Button } from "antd";
+import { motion } from "motion/react";
+import { RotateCw } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
 import ErrorState from "@/components/ui/ErrorState";
-import StatTile from "@/components/ui/StatTile";
-import { formatCount, formatRupees } from "@/lib/format";
+import { formatTime } from "@/lib/format";
 import { s } from "@/styles/scale";
-import { useDashboardQuery } from "../api/adminApi";
+import { fadeRise, stagger } from "@/styles/motion";
+import { useDashboardQuery, useDashboardTrendsQuery } from "../api/adminApi";
+import ActivityTrends from "./ActivityTrends";
+import { CompanyPipeline, Marketplace, UserMix } from "./DashboardBreakdowns";
+import DashboardKpis from "./DashboardKpis";
 import { CompanyQueue, PaymentQueue } from "./ReviewQueues";
-import RecentActions from "./RecentActions";
 
-/** Admin home (template 11-admin/AdminDashboard): numbers, the two review queues, recent admin actions. */
+/**
+ * Admin home (template 11-admin/AdminDashboard): numbers → decisions waiting → how the portal is doing.
+ * No "Recent admin actions" panel (user 2026-11-29): the Audit log page covers it.
+ * Decisions sit right under the numbers ("everything that needs a human decision is on this page").
+ */
 export default function AdminDashboard() {
+  const { data, error, isFetching, refetch } = useDashboardQuery();
+  // Same cache entry as the Activity card's default range, so this costs no extra request.
+  const { data: trends, refetch: refetchTrends } = useDashboardTrendsQuery(30);
+
+  const refresh = () => {
+    refetch();
+    refetchTrends();
+  };
+
   return (
-    <Page>
-      <PageHeader title="Overview" subtitle="Everything that needs a human decision is on this page." />
-      <Stats />
-      <Queues>
+    <Page variants={stagger(0.07)} initial="hidden" animate="show">
+      <motion.div variants={fadeRise}>
+        <PageHeader
+          title="Overview"
+          subtitle="Everything that needs a human decision is on this page."
+          actions={
+            <Actions>
+              {data && <Updated>Updated {formatTime(data.generatedAt)}</Updated>}
+              <Button icon={<RotateCw size={16} aria-hidden />} loading={isFetching} onClick={refresh}>
+                Refresh
+              </Button>
+            </Actions>
+          }
+        />
+      </motion.div>
+
+      {error ? (
+        <ErrorState error={error} onRetry={refetch} />
+      ) : (
+        <motion.div variants={fadeRise}>
+          <DashboardKpis data={data} points={trends?.points} />
+        </motion.div>
+      )}
+
+      <Grid2 variants={fadeRise}>
         <CompanyQueue />
         <PaymentQueue />
-      </Queues>
-      <RecentActions />
+      </Grid2>
+
+      <Insights variants={fadeRise}>
+        <ActivityTrends />
+        <UserMix data={data} />
+      </Insights>
+
+      <Grid2 variants={fadeRise}>
+        <CompanyPipeline data={data} />
+        <Marketplace data={data} />
+      </Grid2>
     </Page>
   );
 }
 
-function Stats() {
-  const { data, error, isLoading, refetch } = useDashboardQuery();
-
-  if (error) return <ErrorState error={error} onRetry={refetch} />;
-  if (isLoading || !data) {
-    return (
-      <Tiles aria-busy="true" aria-label="Loading numbers">
-        {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton.Node key={i} active style={{ width: "100%", height: 116, borderRadius: 16 }} />
-        ))}
-      </Tiles>
-    );
-  }
-
-  const { users, companies, jobs, applications, payments } = data;
-  // Admins excluded: "Users" means people using the portal.
-  const totalUsers = users.seekers + users.companyOwners + users.recruiters;
-
-  return (
-    <Tiles>
-      <StatTile label="Users" value={totalUsers} hint={`${formatCount(users.suspended)} suspended`} />
-      <StatTile
-        label="Verified companies"
-        value={companies.verified}
-        hint={companies.pending ? `${formatCount(companies.pending)} waiting` : "None waiting"}
-      />
-      <StatTile label="Active jobs" value={jobs.live} hint="Live in search" />
-      <StatTile
-        label="Applications"
-        value={applications.total}
-        hint={`${formatCount(applications.last30Days)} in last 30 days`}
-      />
-      <StatTile
-        label="Approved payments"
-        value={payments.approved}
-        hint={`${formatRupees(payments.approvedRupees)} · ${
-          payments.pendingApproval ? `${formatCount(payments.pendingApproval)} waiting` : "none waiting"
-        }`}
-      />
-    </Tiles>
-  );
-}
-
-const Page = styled.div`
+const Page = styled(motion.div)`
   display: flex;
   flex-direction: column;
-  gap: ${s(12)};
+  gap: ${s(16)};
+  padding-bottom: ${s(8)};
 `;
 
-const Tiles = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(${s(190)}, 1fr));
-  gap: ${s(16)};
+const Actions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${s(12)};
 
-  .ant-skeleton-node,
-  .ant-skeleton-node > * {
-    width: 100% !important;
+  .ant-btn {
+    height: ${s(36)};
   }
 `;
 
-const Queues = styled.div`
+const Updated = styled.span`
+  font-size: ${s(13)};
+  color: var(--faint);
+  white-space: nowrap;
+`;
+
+const Grid2 = styled(motion.div)`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, ${s(420)}), 1fr));
   gap: ${s(16)};
+`;
+
+/* Trend chart wide, role mix narrow; stacks under 1100px. */
+const Insights = styled(motion.div)`
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(${s(300)}, 1fr);
+  gap: ${s(16)};
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 `;

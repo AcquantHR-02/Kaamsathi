@@ -1,6 +1,7 @@
 "use client";
 
 import { createGlobalStyle } from "styled-components";
+import { dvh, vw } from "./scale";
 import { brand, control, font, motion, palette, radius, space } from "./tokens";
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -31,11 +32,15 @@ export const GlobalStyles = createGlobalStyle`
     /* Signed-in UI scale (use s(px)): templates are 1440 wide; laptops at 150% Windows scaling are
        ~1280 wide, where 1× looks oversized. 0.9× there, 1× from 1440 up. Phones keep 1× (readability). */
     --s: 1px;
+    /* Public pages scale (use p(px)): same feel as --s on the user's 1280-wide laptop (0.9×), 1× from
+       1440 up and on phones. Side margins come from PublicParts.pageColumn. */
+    --p: 1px;
   }
 
   @media (min-width: 1024px) {
     :root {
-      --s: clamp(0.9px, calc(100vw / 1440), 1px);
+      --s: clamp(0.9px, calc(${vw(100)} / 1440), 1px);
+      --p: clamp(0.9px, calc(${vw(100)} / 1440), 1px);
     }
   }
 
@@ -48,8 +53,15 @@ export const GlobalStyles = createGlobalStyle`
 
   html, body { margin: 0; padding: 0; }
 
+  /* Display zoom (lib/displayZoom): the whole app zooms out on 1024–1600 px screens, like browser zoom. */
+  html {
+    zoom: var(--zoom, 1);
+    /* No blue flash on tap (phones): every control already shows its own pressed / focus state. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
   /* Side drawers (add / edit / details): never wider than a phone screen. */
-  .ant-drawer-right .ant-drawer-content-wrapper { max-width: 100vw; }
+  .ant-drawer-right .ant-drawer-content-wrapper { max-width: ${vw(100)}; }
 
   /* Close (✕) on every drawer and popup (user): square outline badge, red border + red ✕, no fill;
      hover adds a light red fill. Class doubled to win over AntD's own rules. */
@@ -96,7 +108,7 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   body {
-    min-height: 100dvh;
+    min-height: ${dvh(100)};
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
@@ -149,6 +161,21 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   /*
+   * The page's own scrollbar (public pages scroll the window) is always shown, slim and quiet: a bar that
+   * appears / vanishes with the pointer looked broken on long pages (user 2026-12-06). Its gutter is reserved
+   * so nothing shifts when a page becomes scrollable.
+   */
+  html {
+    scrollbar-gutter: stable;
+    --scrollbar-thumb: var(--line2);
+  }
+  html::-webkit-scrollbar { width: 10px; }
+  html::-webkit-scrollbar-thumb { border-width: 3px; }
+  @supports (-moz-appearance: none) {
+    html, html:hover { scrollbar-color: var(--line2) transparent; }
+  }
+
+  /*
    * AntD tokens can't express gradients: the templates' primary button (pastel sheen in dark,
    * deep purple → rose in light). Doubled class beats AntD's runtime CSS. Danger keeps its red.
    */
@@ -166,8 +193,21 @@ export const GlobalStyles = createGlobalStyle`
     filter: brightness(1.06);
   }
 
-  .ant-btn.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):active {
-    transform: translateY(1px);
+  /* Press feedback on every button (user: clicks should feel smooth): a small squeeze that springs back. */
+  .ant-btn {
+    transition-property: color, background-color, border-color, box-shadow, filter, transform;
+  }
+  .ant-btn:not(:disabled):active {
+    transform: scale(0.97);
+  }
+
+  /* Calendars: days that can't be picked (the future, in date filters) are just faint, not a heavy grey band. */
+  .ant-picker-dropdown .ant-picker-cell-disabled::before {
+    background: transparent;
+  }
+  .ant-picker-dropdown .ant-picker-cell-disabled .ant-picker-cell-inner {
+    color: var(--faint);
+    opacity: 0.55;
   }
 
   /* Popups and dialogs own their scroll: reaching the end never scrolls the page behind them. */

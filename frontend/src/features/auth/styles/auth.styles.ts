@@ -46,8 +46,8 @@ export const AuthCard = styled(motion.section)`
   box-shadow: var(--shadow);
 
   ${shortScreen} {
-    gap: ${u(14)};
-    padding: ${u(28)} ${u(36)};
+    gap: ${u(12)};
+    padding: ${u(24)} ${u(36)};
   }
 
   @media (max-width: 480px) {
@@ -125,7 +125,7 @@ export const FormWrap = styled.div`
     margin-bottom: ${u(20)};
 
     ${shortScreen} {
-      margin-bottom: ${u(14)};
+      margin-bottom: ${u(12)};
     }
   }
 
@@ -266,7 +266,7 @@ export const FormError = styled.div`
   color: var(--bad);
 
   ${shortScreen} {
-    margin-bottom: ${u(14)};
+    margin-bottom: ${u(12)};
   }
 
   svg {

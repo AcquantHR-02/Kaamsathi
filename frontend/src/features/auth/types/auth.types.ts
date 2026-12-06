@@ -39,6 +39,11 @@ export interface ForgotPasswordRequest {
   email: string;
 }
 
+/** PUT /api/auth/me: change my display name. */
+export interface UpdateMeRequest {
+  fullName: string;
+}
+
 /** POST /api/auth/reset-password: token from the emailed link (30 min, single use). */
 export interface ResetPasswordRequest {
   token: string;

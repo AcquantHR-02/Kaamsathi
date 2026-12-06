@@ -6,7 +6,7 @@ so none of them block work; they make the screens complete.
 
 Priority: **P1** = a screen is noticeably incomplete · **P2** = nice to have · **P3** = polish.
 
-Last updated: 2026-11-29 (#1–#21 all shipped; no open requests).
+Last updated: 2026-12-06 (#1–#27 all shipped; Flyway v29).
 
 ---
 
@@ -32,6 +32,22 @@ All changes only ADD fields / endpoints (nothing renamed). Exact names:
 | 14 | `GET /api/admin/users?excludeSelf=true` leaves the calling admin out (default `false`). |
 
 **Error shape:** `ApiError` may now include an optional `details` object (left out of the JSON when empty). Same 5 fields as before otherwise.
+
+---
+
+## ✅ Shipped by the backend (2026-12-06) — #22, #23, #25, #26, #27
+
+All additive (nothing renamed). Date filters `from` / `to` everywhere = IST dates `yyyy-MM-dd`, both inclusive,
+either alone; `from > to` → 400 `VALIDATION_FAILED` "from: must be on or before to"; a non-date → 400 `VALIDATION_FAILED`.
+`totalItems` always reflects the filters. **No new error codes.** Flyway **v29** (audit `details` column).
+
+| # | Shipped as |
+|---|---|
+| 22 | `PaymentRequestResponse` + `renewal: boolean`, `reviewedBy: {id, name} \| null` (name = fullName ?? email), `period: {startsAt, endsAt} \| null`. Rules: APPROVED → `period` = the subscription made from it, `renewal` = that period started after approval (an earlier one was running); PENDING → `period` = what approving NOW gives (same rule as `startSubscription`, queued renewal included), `renewal` = a period ends in the future; REJECTED → `renewal` false, `period` null. Filled on admin lists / approve / reject replies. Owner billing history (`/api/payments/mine`) also has `renewal` + `period`, but `reviewedBy` is always null there (owners don't see admin identities). `GET /api/admin/payments` + `q` (company name OR transaction ID contains, case-insensitive) |
+| 23 | `GET /api/admin/audit-log` + `targetType` (`USER\|COMPANY\|JOB\|PAYMENT\|PLAN\|SKILL\|CITY\|INDUSTRY\|JOB_CATEGORY`, else 400 `VALIDATION_FAILED`), `action` (comma list, any case; unknown code = no match), `from`, `to`. `AuditLogResponse.details: String \| null`, e.g. `PENDING → VERIFIED`, `PENDING → REJECTED · Reason: …`, `PENDING_APPROVAL → APPROVED · Plan Growth · ₹2,499 · Renewal`, `Job slots 8 → 10`, `Name Java → Java SE`, create: `Name Growth · Price ₹2,499 · Duration 90 days · Job slots 10 · Recruiter seats 3`, `Owner a@x → b@y`. Built from a fixed field list (status, name, state, price, duration, slots, seats, owner, reason), never from request bodies. null for: old rows, deletes, activate/deactivate, suspend/unsuspend of users without a status change worth showing |
+| 25 | `GET /api/admin/users` + `from`, `to` (joined) · `GET /api/admin/companies` + `from`, `to` (registered), `plan=ACTIVE\|NONE` (ACTIVE = running plan now, 3 grace days included; other value → 400) · `GET /api/admin/jobs` + `companyId`, `cityId`, `categoryId`, `workMode`, `jobType`, `from`, `to` (posted) · `GET /api/admin/payments` + `planId`, `from`, `to` (sent) |
+| 26 | `GET /api/jobs?companyId=` (that company's live jobs, same order as search). New public `GET /api/companies?q=&industryId=&page=&size=` → `PageResponse<PublicCompanyResponse>` (same shape as `GET /api/companies/{id}`), VERIFIED only, most `liveJobs` first then name A–Z, size max 50; `industryId` = masterdata industry (unknown id → empty page). `JobSummaryResponse.company` is now `{id, name, logoFileId}` (`logoFileId` null = no logo) on every job card (search, job page, saved jobs, applications) |
+| 27 | `GET /api/jobs/stats` → `{liveJobs, verifiedCompanies, jobsPostedThisWeek, applicationsAnsweredPercent}` (`jobsPostedThisWeek` = created in the last 7 days; percent = employer-score rule platform-wide: applications from 90 → 4 days ago, withdrawn left out, answered = moved/rejected within 4 days; `null` when nothing to count). `GET /api/jobs/facets` (same optional filters as `GET /api/jobs`, incl. `companyId`) → `{categories: [{id, name, count}], cities: [{id, name, count}], workModes: {ONSITE, HYBRID, REMOTE}, jobTypes: {FULL_TIME, PART_TIME, INTERNSHIP, CONTRACT}}` — lists count desc (ties by name), zeros left out; maps always have every value (0 when none). Facets apply ALL given filters, also the facet's own (with `cityId=X`, `cities` holds only X). Both public, `Cache-Control: public, max-age=300` |
 
 ---
 
@@ -219,6 +235,121 @@ get one, else null); `q` search should also match the name.
 - `POST /api/auth/signup/seeker` and `/signup/company`, `POST /api/auth/invites/accept`, `POST /api/admin/admins` → body needs `"fullName"` (1–100 chars), else 400 `VALIDATION_FAILED` "fullName: fullName is required". **The register form, accept-invite form and Add-admin dialog must send it.**
 - New `PUT /api/auth/me {"fullName"}` → 200 `UserResponse` (any role).
 - `fullName` (may be `null` for very old accounts) is now in `UserResponse` (/me, team), `AdminUserSummaryResponse` (users list + detail), `UserBrief` (company `owner`, `team`). Admin users search `q` matches email OR name.
+
+## Round 4 (2026-11-29) — admin Payments
+
+### 22. Payment rows — renewal, reviewer, period, search · P2 · ✅ shipped
+**Screen:** Admin → Payments (templates `08-payment/AdminPayments` + `AdminBillingHistory`).
+**Today:** `PaymentRequestResponse` has no "Renewal" flag, no reviewer, no subscription period, and
+`GET /api/admin/payments` has no text search. The frontend works out "If you approve → starts … ends …" from
+`GET /api/admin/companies/{id}` `plan.endsAt` + the plan's `durationDays`, which is off when a renewal is
+already queued (`PaymentService.startSubscription` uses `findLatest`, the admin `plan` is only the running one).
+Search shows on the Pending tab only (client-side).
+**Suggested (additive):**
+- `renewal: boolean` (pending: company has a period ending in the future; approved: the period started later).
+- `reviewedBy: {id, name} | null` (`fullName ?? email`).
+- `period: {startsAt, endsAt} | null` — approved: the subscription made from it; pending: what approving now
+  would give (same rule as `startSubscription`).
+- `q` on `GET /api/admin/payments` (company name or transaction ID contains).
+
+### 23. Audit log — action / date filters + details · P2 · ✅ shipped
+**Screen:** Admin → Audit log (template `11-admin/AdminAuditLog`: filters Admin · Action · Date range, column
+"Details" like "PENDING → VERIFIED", "Reason: …", "Job slots 8 → 10").
+**Today:** `GET /api/admin/audit-log` filters only `adminId`, `targetId`; no request bodies are stored, so there
+are no details. The frontend shows the Admin filter only and no Details column.
+**Suggested (additive):**
+- `targetType=` (e.g. `COMPANY`, `PAYMENT`, `USER`, `JOB`, `PLAN`, master-data types) or `action=` (comma list).
+- `from=` (Instant; "last 7 / 30 days").
+- `details: String | null` on `AuditLogResponse` — short, safe summary written when the action happens
+  (reason text, status change, plan / amount); never passwords or tokens.
+
+### 24. Dashboard trends — daily series · P1 · ✅ shipped (2026-11-29)
+**Shipped as asked**, `GET /api/admin/dashboard/trends?days=7|30|90` (default 30), with two differences:
+- Bad `days` → 400 code **`VALIDATION_FAILED`** (our only validation code; there is no `VALIDATION_ERROR`),
+  message "days: must be 7, 30 or 90". A non-number (`days=abc`) is also 400.
+- Hard-deleted accounts are gone from the DB, so they can't be counted (the totals don't count them either).
+  Suspended accounts DO count on their signup day.
+Verified: 7 / 30 / 90 points ending today IST, empty days all 0, payment counted on its approval day (created
+1 Nov → approved 2 Nov shows on 2 Nov), sums match direct SQL, 4 grouped queries total (~30 ms), not audited.
+
+**Screen:** Admin → Dashboard (trend charts: signups by role, applications, revenue; KPI sparklines).
+**Today:** `GET /api/admin/dashboard` has totals only. The frontend is built against the shape below (mocked in
+tests); until it ships, the trend cards say "Trends coming soon" (a 404 is treated as "not available yet").
+**Suggested:** `GET /api/admin/dashboard/trends?days=7|30|90` (ADMIN; default 30; other values → 400)
+```json
+{
+  "days": 30,
+  "from": "2026-10-31",
+  "to": "2026-11-29",
+  "points": [
+    { "date": "2026-10-31", "seekers": 12, "companyOwners": 2, "recruiters": 1,
+      "applications": 40, "jobsPosted": 5, "paymentsApproved": 1, "revenueRupees": 4999 }
+  ]
+}
+```
+- One point per **IST calendar day**, `from` … `to` inclusive (today = last point, partial), oldest first,
+  **zero-filled** (days with no activity still appear).
+- `seekers` / `companyOwners` / `recruiters` = accounts created that day (admins left out); `applications` =
+  applications submitted; `jobsPosted` = jobs created; `paymentsApproved` / `revenueRupees` = payments approved that
+  day (by `reviewedAt`) and their amount.
+- Read-only, so not written to the audit log.
+
+### 25. Admin list filters · P1 · ✅ shipped
+**Screens:** Admin → Users, Companies, Jobs, Payments (toolbar filters; compact layout, server paging).
+**Today:** Users `q, role, status` · Companies `status, q` · Jobs `status, q` · Payments `status, companyId`. The
+frontend already uses all of these (Payments company filter added 2026-11-29). Lists are server-paged, so the
+filters below can't be done in the browser.
+**Suggested (all additive, optional, combined with AND; existing params unchanged):**
+
+| Endpoint | New params | Meaning |
+|---|---|---|
+| `GET /api/admin/users` | `from`, `to` | joined (`created_at`) in that IST date range |
+| `GET /api/admin/companies` | `from`, `to` | registered (`created_at`) in range |
+| | `plan=ACTIVE\|NONE` | has a running subscription right now (incl. grace) / has none |
+| `GET /api/admin/jobs` | `companyId` (UUID) | jobs of one company |
+| | `cityId`, `categoryId` (UUID) | same meaning as public `GET /api/jobs` |
+| | `workMode`, `jobType` (enums) | same enums as public search |
+| | `from`, `to` | posted (`created_at`) in range |
+| `GET /api/admin/payments` | `planId` (UUID) | payments for one plan |
+| | `from`, `to` | sent (`created_at`) in range |
+
+**Rules for `from` / `to`:** IST calendar dates `yyyy-MM-dd`, **both ends inclusive** (`to=2026-11-29` includes
+all of 29 Nov IST); either may be sent alone; `from > to` → 400 `VALIDATION_FAILED`
+("from: must be on or before to"). Same IST conversion as #24 (`[from 00:00 IST, to+1 00:00 IST)` as UTC instants).
+Bad UUID / enum → 400 as today. `totalItems` must reflect the filters (the frontend shows "Showing 1–10 of N").
+**Related, already open:** Payments `q` → #22 · Audit log `targetType` / `action` / `from` → #23 (please add
+`to` there too, same rules as above).
+
+## Round 5 (2026-12-06) — public pages (Step 4)
+
+### 26. Public company list, company jobs, logo on job cards · P2 · ✅ shipped
+**Screens:** public header "Companies" link (template `05-job/Main`), company page `/companies/[id]`, job cards.
+**Today:** `GET /api/companies/{id}` works (VERIFIED only), but there is no public list of companies, `GET /api/jobs`
+can't filter by company, and `JobSummaryResponse.company` is `{id, name}` only (no logo). The frontend hides the
+"Companies" link, shows "See all jobs" on the company page as a search, and draws initials on job cards.
+**Suggested (additive):**
+- `companyId` (UUID) on `GET /api/jobs` — that company's live jobs, same paging and order as search.
+- `GET /api/companies?q=&industryId=&page=&size=` (public, VERIFIED only) → `PageResponse<PublicCompanyResponse>`,
+  most live jobs first.
+- `logoFileId: UUID | null` inside `JobSummaryResponse.company` (or a flat `companyLogoFileId`).
+
+### 27. Home page — public stats + counts per category / city · P2 · ✅ shipped
+**Screen:** public Home `/` (hero facts strip, "Browse by category"; job portals also show "Jobs in top cities"
+and "Top companies hiring").
+**Today:** the facts strip shows live jobs from `GET /api/jobs` `totalItems` and fixed rules (14 days, 4 days);
+categories come from `GET /api/masterdata/categories` with no counts (alphabetical, empty ones included); there is
+no "top cities" section because the city list has no counts to rank by.
+**Suggested (public, read-only, cacheable ~5 min, additive):**
+- `GET /api/jobs/stats` → `{ liveJobs, verifiedCompanies, jobsPostedThisWeek, applicationsAnsweredPercent }`
+  (`applicationsAnsweredPercent` = share of applications in the last 90 days that got a recruiter move or rejection
+  before auto-close; same definition as the employer score, platform-wide).
+- `GET /api/jobs/facets` (same filters as `GET /api/jobs`, all optional) →
+  `{ categories: [{id, name, count}], cities: [{id, name, count}], workModes: {REMOTE: n, …}, jobTypes: {FULL_TIME: n, …} }`
+  — live jobs only, each list sorted by `count` desc, zero counts left out. The search page would also use it to
+  show "Remote (124)" next to filters.
+- "Top companies hiring" = #26 company list sorted by live jobs (no extra endpoint if #26 ships with that order).
+
+---
 
 ## Notes for the backend team
 - Error shape stays `ApiError {timestamp, status, code, message, path}`; new fields can be added next to it.

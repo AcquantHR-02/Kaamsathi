@@ -5,7 +5,7 @@ import { Button, Checkbox, Form, Input, type FormInstance } from "antd";
 import { Eye, EyeOff } from "lucide-react";
 import { ROUTES } from "@/config/constants";
 import { useSignup } from "../hooks/useSignup";
-import type { RegisterFormValues } from "../types/auth.types";
+import type { RegisterFormValues, SignupKind } from "../types/auth.types";
 import { CONSENT_RULES, EMAIL_RULES, FULL_NAME_RULES, NEW_PASSWORD_RULES } from "../utils/validation";
 import { CardFooter, CardHeader, CardTitle, FormWrap, Small } from "../styles/auth.styles";
 import AccountTypePicker from "./AccountTypePicker";
@@ -17,10 +17,11 @@ import FormErrorAlert from "./FormErrorAlert";
 
 type RegisterFormProps = {
   form: FormInstance<RegisterFormValues>;
+  initialKind: SignupKind;
   onCreated: (email: string) => void;
 };
 
-export default function RegisterForm({ form, onCreated }: RegisterFormProps) {
+export default function RegisterForm({ form, initialKind, onCreated }: RegisterFormProps) {
   const { handleSubmit, isLoading, error, clearError } = useSignup((email) => {
     // Never keep a password around once it has done its job.
     form.setFieldValue("password", undefined);
@@ -41,7 +42,7 @@ export default function RegisterForm({ form, onCreated }: RegisterFormProps) {
           name="register"
           layout="vertical"
           requiredMark={false}
-          initialValues={{ kind: "seeker", consent: false }}
+          initialValues={{ kind: initialKind, consent: false }}
           onFinish={handleSubmit}
           onValuesChange={clearError}
           disabled={isLoading}
@@ -58,9 +59,10 @@ export default function RegisterForm({ form, onCreated }: RegisterFormProps) {
             <Input type="email" placeholder="you@example.com" autoComplete="email" />
           </Form.Item>
 
-          <Form.Item label="Password" name="password" rules={NEW_PASSWORD_RULES} extra="8 to 72 characters.">
+          {/* Template's "8 to 72 characters." hint line moved into the placeholder: it made the page scroll. */}
+          <Form.Item label="Password" name="password" rules={NEW_PASSWORD_RULES}>
             <Input.Password
-              placeholder="At least 8 characters"
+              placeholder="8 to 72 characters"
               autoComplete="new-password"
               iconRender={(visible) => (visible ? <EyeOff size={18} /> : <Eye size={18} />)}
             />

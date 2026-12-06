@@ -1,6 +1,17 @@
+import { cleanParams } from "@/lib/cleanParams";
 import { baseApi } from "@/store/baseApi";
 import type { PageResponse } from "@/types";
-import type { AdminCompaniesParams, AdminCompanyDetail, Company } from "../types/company.types";
+import type {
+  AdminCompaniesParams,
+  AdminCompanyDetail,
+  Company,
+  PublicCompaniesParams,
+  PublicCompany,
+} from "../types/company.types";
+
+/** Logo for <img>: public, same-origin BFF route; `v` busts the browser cache when the logo changes. */
+export const companyLogoUrl = (c: { id: string; logoFileId: string | null }) =>
+  c.logoFileId ? `/api/companies/${c.id}/logo?v=${c.logoFileId}` : null;
 
 const PENDING = { type: "Company" as const, id: "PENDING" };
 const ADMIN_LIST = { type: "Company" as const, id: "ADMIN_LIST" };
@@ -17,6 +28,16 @@ const afterWrite = (id: string, jobs = false) => [
 
 export const companyApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    /** Public company list (no sign-in, #26): VERIFIED only, most live jobs first. */
+    publicCompanies: builder.query<PageResponse<PublicCompany>, PublicCompaniesParams>({
+      query: (params) => ({ url: "/companies", params: cleanParams(params) }),
+      providesTags: [{ type: "Company", id: "PUBLIC_LIST" }],
+    }),
+    /** Public company page (no sign-in). 404 unless VERIFIED. */
+    publicCompany: builder.query<PublicCompany, string>({
+      query: (id) => `/companies/${id}`,
+      providesTags: (_r, _e, id) => [{ type: "Company", id }],
+    }),
     /** Admin: companies waiting for verification, oldest submit first (plain list, no paging). */
     pendingCompanies: builder.query<Company[], void>({
       query: () => "/companies/pending",
@@ -24,7 +45,7 @@ export const companyApi = baseApi.injectEndpoints({
     }),
     /** Admin: every company, filter by status / name, newest first. Items carry `owner`. */
     adminCompanies: builder.query<PageResponse<Company>, AdminCompaniesParams>({
-      query: (params) => ({ url: "/admin/companies", params }),
+      query: (params) => ({ url: "/admin/companies", params: cleanParams(params) }),
       providesTags: [ADMIN_LIST],
     }),
     /** Admin: one company in any status + team (owner first), plan, numbers. */
@@ -70,6 +91,8 @@ export const companyApi = baseApi.injectEndpoints({
 });
 
 export const {
+  usePublicCompaniesQuery,
+  usePublicCompanyQuery,
   usePendingCompaniesQuery,
   useAdminCompaniesQuery,
   useAdminCompanyQuery,

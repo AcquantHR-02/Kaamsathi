@@ -1,3 +1,4 @@
+import { cleanParams } from "@/lib/cleanParams";
 import { baseApi } from "@/store/baseApi";
 import type { PageResponse } from "@/types";
 import type {
@@ -6,6 +7,8 @@ import type {
   AuditLogEntry,
   AuditLogParams,
   Dashboard,
+  DashboardTrends,
+  TrendDays,
   UsersParams,
 } from "../types/admin.types";
 
@@ -18,9 +21,14 @@ export const adminApi = baseApi.injectEndpoints({
       query: () => "/admin/dashboard",
       providesTags: ["Dashboard"],
     }),
+    /** Daily series (BACKEND_REQUESTS #24). Until it ships the backend answers 404 → UI shows "coming soon". */
+    dashboardTrends: builder.query<DashboardTrends, TrendDays>({
+      query: (days) => ({ url: "/admin/dashboard/trends", params: { days } }),
+      providesTags: ["Dashboard"],
+    }),
     /** Newest first; filter by admin or by target (e.g. one company's history). */
     auditLog: builder.query<PageResponse<AuditLogEntry>, AuditLogParams>({
-      query: (params) => ({ url: "/admin/audit-log", params }),
+      query: (params) => ({ url: "/admin/audit-log", params: cleanParams(params) }),
       providesTags: ["AuditLog"],
     }),
 
@@ -28,7 +36,7 @@ export const adminApi = baseApi.injectEndpoints({
     users: builder.query<PageResponse<AdminUser>, UsersParams>({
       query: (params) => ({
         url: "/admin/users",
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")),
+        params: cleanParams(params),
       }),
       providesTags: [USERS],
     }),
@@ -66,6 +74,7 @@ export const adminApi = baseApi.injectEndpoints({
 
 export const {
   useDashboardQuery,
+  useDashboardTrendsQuery,
   useAuditLogQuery,
   useUsersQuery,
   useUserDetailQuery,

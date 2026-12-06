@@ -1,15 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { Dropdown, type DropdownProps } from "antd";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import styled from "styled-components";
+import { ROLE_HOME } from "@/config/constants";
 import { ROLE_LABEL } from "@/config/navigation";
 import { useAuth } from "@/features/auth";
 import { initials as initialsOf } from "@/lib/initials";
 import { s } from "@/styles/scale";
 import type { CurrentUser } from "@/types";
 
-// Click the avatar → who is signed in + Sign out. Shared by the sidebar and the seeker top bar.
+// Click the avatar → who is signed in + Sign out. Trigger = `UserButton` (top bars).
 
 type AccountMenuProps = {
   user: CurrentUser;
@@ -40,6 +42,16 @@ export default function AccountMenu({ user, placement = "bottomRight", children 
             ),
           },
           { type: "divider" },
+          // Only admins have the page so far; employer / seeker settings come with Steps 5–6.
+          ...(user.role === "ADMIN"
+            ? [
+                {
+                  key: "settings",
+                  icon: <Settings size={16} />,
+                  label: <Link href={`${ROLE_HOME[user.role]}/settings`}>Account settings</Link>,
+                },
+              ]
+            : []),
           { key: "logout", icon: <LogOut size={16} />, label: "Sign out", onClick: logout },
         ],
       }}
@@ -49,18 +61,25 @@ export default function AccountMenu({ user, placement = "bottomRight", children 
   );
 }
 
-/** Initials until photos are wired (protected image → blob URL, later). */
+/** Photo when there is one (`userPhotoUrl`), else initials. */
 export const Avatar = styled.span`
   flex: none;
   width: ${s(36)};
   height: ${s(36)};
   border-radius: 999px;
+  overflow: hidden;
   display: grid;
   place-items: center;
   font-size: ${s(13)};
   font-weight: 700;
   background: var(--vt);
   color: var(--ink);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 `;
 
 export const initials = (user: CurrentUser) => initialsOf(user.fullName ?? user.email);

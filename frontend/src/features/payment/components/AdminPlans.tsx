@@ -2,9 +2,10 @@
 
 import { useCallback, useRef, useState } from "react";
 import { App, Button, Drawer, Input, Skeleton } from "antd";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Undo2 } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import DataTable, { FillerRows, rowOpenProps, TableScroll } from "@/components/ui/DataTable";
 import ErrorState from "@/components/ui/ErrorState";
 import Pager from "@/components/ui/Pager";
@@ -28,7 +29,6 @@ type PlanView = "all" | "visible" | "hidden";
 /** Admin plans (template 08-payment/AdminPlans): full-width table; create / edit slide in from the right
  *  (user asked for a drawer instead of the template's side card, which squeezed the table). */
 export default function AdminPlans() {
-  const { modal } = App.useApp();
   const { data, error, isLoading, refetch } = useAdminPlansQuery();
   const [view, setView] = useState<PlanView>("all");
   const [query, setQuery] = useState("");
@@ -56,16 +56,12 @@ export default function AdminPlans() {
   };
   // Keep `plan` while closing so the title doesn't flip during the slide-out.
   const closePanel = () => setPanel((p) => ({ ...p, open: false }));
-  const askClose = () => {
-    if (!dirty.current) return closePanel();
-    modal.confirm({
-      title: "Discard your changes?",
-      content: "What you typed in this plan will be lost.",
-      okText: "Discard",
-      okButtonProps: { danger: true },
-      cancelText: "Keep editing",
-      onOk: closePanel,
-    });
+  // Same ConfirmDialog as every other popup (AntD's modal.confirm looked different).
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const askClose = () => (dirty.current ? setDiscardOpen(true) : closePanel());
+  const discard = () => {
+    setDiscardOpen(false);
+    closePanel();
   };
   const onDirtyChange = useCallback((d: boolean) => {
     dirty.current = d;
@@ -205,6 +201,19 @@ export default function AdminPlans() {
           onDirtyChange={onDirtyChange}
         />
       </Drawer>
+
+      <ConfirmDialog
+        open={discardOpen}
+        icon={<Undo2 />}
+        title="Discard your changes?"
+        subject={panel.plan?.name ?? "New plan"}
+        confirmText="Discard"
+        cancelText="Keep editing"
+        onConfirm={discard}
+        onCancel={() => setDiscardOpen(false)}
+      >
+        <p>What you typed in this plan will be lost.</p>
+      </ConfirmDialog>
     </Page>
   );
 }

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import styled from "styled-components";
-import BrandMark from "@/components/ui/BrandMark";
 import { ROUTES } from "@/config/constants";
 import { fadeRise, stagger } from "@/styles/motion";
 import { GradientText, Small, u } from "../styles/auth.styles";
@@ -19,10 +18,7 @@ const PROMISES = [
 export default function BrandPanel() {
   return (
     <Panel>
-      <Link href={ROUTES.HOME} aria-label="Kaamsathi home">
-        <BrandMark />
-      </Link>
-
+      {/* Logo lives in AuthShell's corner (same place on every auth page). */}
       <Story initial="hidden" animate="show" variants={stagger(0.08, 0.15)}>
         <motion.h2 variants={fadeRise}>
           Your <GradientText>work companion.</GradientText>
@@ -53,13 +49,24 @@ const Panel = styled.section`
   flex: 1 1 560px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  /* Story centred, © at the bottom; top padding clears the corner logo. */
+  justify-content: center;
   gap: ${u(48)};
-  padding: ${u(48)} ${u(64)};
+  padding: ${u(96)} ${u(64)} ${u(48)};
+
+  > p:last-child {
+    position: absolute;
+    left: ${u(64)};
+    bottom: ${u(32)};
+  }
 
   @media (min-width: 1024px) and (max-height: 700px) {
     gap: ${u(24)};
-    padding: ${u(32)} ${u(64)};
+    padding: ${u(72)} ${u(64)} ${u(32)};
+
+    > p:last-child {
+      bottom: ${u(20)};
+    }
   }
 
   /* Below 1024px the panel is decoration we can drop: the form takes the screen. */

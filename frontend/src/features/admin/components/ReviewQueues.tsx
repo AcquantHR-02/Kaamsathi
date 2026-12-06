@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Skeleton } from "antd";
-import { CircleCheck, Wallet } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import styled from "styled-components";
 import Panel, { PanelRow } from "@/components/ui/Panel";
 import { usePendingCompaniesQuery } from "@/features/company";
@@ -50,18 +50,20 @@ export function PaymentQueue() {
       <QueueBody isLoading={isLoading} isError={isError} onRetry={refetch} empty={data?.length === 0}>
         {data?.slice(0, PREVIEW).map((payment) => (
           <PanelRow key={payment.id}>
-            {/* No company name in the payment DTO (backend gap) → plan icon instead of company initials. */}
-            <Logo aria-hidden>
-              <Wallet size={18} />
-            </Logo>
+            <Logo aria-hidden>{initials(payment.company.name)}</Logo>
             <Text>
-              <Name>{payment.plan.name} plan</Name>
+              <Name>{payment.company.name}</Name>
               <Meta>
-                {formatRupees(payment.amountRupees)} · <Mono>UPI {payment.transactionId}</Mono> · waiting{" "}
-                {daysLabel(payment.createdAt)}
+                {payment.plan.name} · {formatRupees(payment.amountRupees)} · <Mono>{payment.transactionId}</Mono> ·
+                waiting {daysLabel(payment.createdAt)}
               </Meta>
             </Text>
-            <Button size="small" href={PAYMENTS} aria-label={`Review ${payment.plan.name} payment`}>
+            {/* Opens this payment's review drawer on the Payments page. */}
+            <Button
+              size="small"
+              href={`${PAYMENTS}?open=${payment.id}`}
+              aria-label={`Review payment from ${payment.company.name}`}
+            >
               Review
             </Button>
           </PanelRow>

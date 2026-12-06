@@ -4,7 +4,7 @@ import { useState } from "react";
 import { App, Select } from "antd";
 import { ArrowLeftRight } from "lucide-react";
 import styled from "styled-components";
-import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import ConfirmDialog, { DialogField } from "@/components/ui/ConfirmDialog";
 import { parseApiError } from "@/lib/parseApiError";
 import { s } from "@/styles/scale";
 import { useTransferCompanyOwnershipMutation } from "../api/companyApi";
@@ -59,18 +59,20 @@ export default function TransferOwnershipDialog({ company, open, onClose }: Tran
       onCancel={close}
     >
       <Fields>
-        <label htmlFor="new-owner">New owner</label>
-        <Select
-          id="new-owner"
-          placeholder="Pick an active recruiter"
-          value={newOwnerId}
-          onChange={setNewOwnerId}
-          disabled={isLoading}
-          options={candidates.map((m) => ({
-            value: m.id,
-            label: m.fullName ? `${m.fullName} · ${m.email}` : m.email,
-          }))}
-        />
+        <DialogField>
+          <label htmlFor="new-owner">New owner</label>
+          <Select
+            id="new-owner"
+            placeholder="Pick an active recruiter"
+            value={newOwnerId}
+            onChange={setNewOwnerId}
+            disabled={isLoading}
+            options={candidates.map((m) => ({
+              value: m.id,
+              label: m.fullName ? `${m.fullName} · ${m.email}` : m.email,
+            }))}
+          />
+        </DialogField>
         <ul>
           <li>{chosen ? display(chosen) : "They"} become the owner: billing, team and company profile.</li>
           {owner && <li>{display(owner)} stays in the team as a recruiter.</li>}
@@ -84,10 +86,5 @@ export default function TransferOwnershipDialog({ company, open, onClose }: Tran
 const Fields = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${s(10)};
-
-  > label {
-    font-weight: 600;
-    color: var(--ink);
-  }
+  gap: ${s(16)};
 `;

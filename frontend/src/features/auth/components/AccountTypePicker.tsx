@@ -66,10 +66,18 @@ const Choice = styled.button`
     border-color var(--motion-fast) var(--motion-ease),
     transform var(--motion-fast) var(--motion-ease);
 
+  /* Short screens: icon beside the title instead of above it (saves a row). */
   ${shortScreen} {
     min-height: 0;
-    gap: ${u(6)};
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: ${u(4)} ${u(8)};
     padding: ${u(12)} ${u(16)};
+
+    & > :last-child {
+      grid-column: 1 / -1;
+    }
   }
 
   &:hover:not(:disabled) {

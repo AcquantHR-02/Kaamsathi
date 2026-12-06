@@ -10,7 +10,14 @@ const BOX = { sm: 32, md: 40 } as const;
 const ICON = { sm: 19, md: 24 } as const;
 const WORD = { sm: 17, md: 20 } as const;
 
-export default function BrandMark({ size = "md", showName = true }: { size?: Size; showName?: boolean }) {
+type BrandMarkProps = {
+  size?: Size;
+  showName?: boolean;
+  /** Keeps the wordmark in place but faded out (collapsing sidebar), so nothing jumps while the width animates. */
+  nameHidden?: boolean;
+};
+
+export default function BrandMark({ size = "md", showName = true, nameHidden = false }: BrandMarkProps) {
   return (
     <Root>
       <Box $size={size} aria-hidden="true">
@@ -20,7 +27,7 @@ export default function BrandMark({ size = "md", showName = true }: { size?: Siz
         </svg>
       </Box>
       {showName ? (
-        <Word $size={size}>
+        <Word $size={size} $hidden={nameHidden}>
           Kaam<span>Sathi</span>
         </Word>
       ) : (
@@ -47,10 +54,13 @@ const Box = styled.span<{ $size: Size }>`
   flex: none;
 `;
 
-const Word = styled.span<{ $size: Size }>`
+const Word = styled.span<{ $size: Size; $hidden: boolean }>`
   font-weight: 700;
   font-size: ${({ $size }) => WORD[$size]}px;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  opacity: ${({ $hidden }) => ($hidden ? 0 : 1)};
+  transition: opacity var(--motion-fast) var(--motion-ease);
 
   span {
     color: var(--av);

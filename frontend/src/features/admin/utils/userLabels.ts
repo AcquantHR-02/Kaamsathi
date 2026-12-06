@@ -10,12 +10,13 @@ export const USER_ROLE_LABEL: Record<Role, string> = {
   ADMIN: "Admin",
 };
 
-/** One colour per role, none of them a status colour (green / amber / red). */
+/** One clearly different look per role, none of them a status colour (green / amber / red). Hues far apart:
+ *  solid slate (admin) · violet · pink · blue (user 2026-12-06: the old pale violet / indigo / slate looked alike). */
 export const USER_ROLE_TONE: Record<Role, BadgeTone> = {
-  ADMIN: "slate",
-  COMPANY_OWNER: "role",
+  ADMIN: "solid",
+  COMPANY_OWNER: "violet",
   RECRUITER: "pink",
-  SEEKER: "indigo",
+  SEEKER: "blue",
 };
 
 export const USER_STATUS: Record<UserStatus, { label: string; tone: BadgeTone }> = {

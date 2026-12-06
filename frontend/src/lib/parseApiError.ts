@@ -4,7 +4,15 @@ import type { ApiError } from "@/types";
 const OFFLINE_ERROR = "You're offline. Check your internet connection and try again.";
 const SERVER_DOWN_ERROR = "Can't reach the server. It may be down or restarting. Try again in a minute.";
 
-const asError = (error: unknown) => error as Partial<FetchBaseQueryError> & { data?: unknown; error?: string };
+/** 429 RATE_LIMITED (login, apply, search): say how long to wait instead of the backend's generic text. */
+function rateLimitMessage(retryAfterSeconds: unknown): string {
+  const seconds = typeof retryAfterSeconds === "number" && retryAfterSeconds > 0 ? Math.ceil(retryAfterSeconds) : 0;
+  if (!seconds) return "Too many attempts. Please wait a moment and try again.";
+  const wait = seconds < 60 ? `${seconds} second${seconds === 1 ? "" : "s"}` : `${Math.ceil(seconds / 60)} min`;
+  return `Too many attempts. Please try again in ${wait}.`;
+}
+
+const asError =(error: unknown) => error as Partial<FetchBaseQueryError> & { data?: unknown; error?: string };
 
 /** The backend's error code (e.g. "EMAIL_NOT_VERIFIED"), or undefined for network errors. */
 export function getErrorCode(error: unknown): string | undefined {
@@ -27,6 +35,7 @@ export function parseApiError(error: unknown, fallback: string, codeMap?: Record
   if (typeof err.status === "number") {
     const body = err.data as Partial<ApiError> | undefined;
     if (body?.code && codeMap?.[body.code]) return codeMap[body.code];
+    if (body?.code === "RATE_LIMITED") return rateLimitMessage(body.details?.retryAfterSeconds);
     return body?.message ?? fallback;
   }
 
