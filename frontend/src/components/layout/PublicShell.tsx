@@ -18,10 +18,10 @@ import { dvh, p } from "@/styles/scale";
 
 // Public pages (template 05-job/Main.html header + footer): sticky glass bar, 1280px content.
 // Signed out → Sign in / Create account; signed in → Dashboard + account menu. Below 768px the links sit in a drawer.
-// "Companies" (template) is left out until there is a public company list (BACKEND_REQUESTS #26).
 
 const LINKS = [
   { href: ROUTES.JOBS, label: "Find jobs" },
+  { href: ROUTES.COMPANIES, label: "Companies" },
   { href: ROUTES.REGISTER_COMPANY, label: "For employers" },
 ] as const;
 

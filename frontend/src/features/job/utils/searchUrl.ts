@@ -93,6 +93,17 @@ export function toApiParams(state: SearchState): JobSearchParams {
   };
 }
 
+/**
+ * Facet params for one filter group: every filter EXCEPT that group's own, so its options count what picking
+ * them would give ("Remote (248)" while Hybrid is chosen), not 0. Groups with nothing chosen share one request.
+ */
+export function toFacetParams(state: SearchState, without?: "workMode" | "jobType" | "categoryId") {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- page / size are not facet params
+  const { page, size, ...params } = toApiParams(state);
+  if (without) delete params[without];
+  return params;
+}
+
 /** Any filter besides the keyword / city (drives "Clear all"). */
 export const hasFilters = (s: SearchState) =>
   !!(s.categoryId || s.skillId || s.workMode || s.jobType || s.experience !== undefined || s.salaryLpa);

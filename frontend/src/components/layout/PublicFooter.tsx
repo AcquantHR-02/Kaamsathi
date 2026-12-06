@@ -16,6 +16,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
     title: "Job seekers",
     links: [
       { label: "Find jobs", href: ROUTES.JOBS },
+      { label: "Companies", href: ROUTES.COMPANIES },
       { label: "Remote jobs", href: `${ROUTES.JOBS}?mode=REMOTE` },
       { label: "Fresher jobs", href: `${ROUTES.JOBS}?exp=0` },
       { label: "Internships", href: `${ROUTES.JOBS}?type=INTERNSHIP` },

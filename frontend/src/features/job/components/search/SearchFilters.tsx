@@ -4,13 +4,17 @@ import { InputNumber, Select } from "antd";
 import styled from "styled-components";
 import { Cap } from "@/components/ui/PublicParts";
 import { MasterPicker, useMasterItemsQuery } from "@/features/masterdata";
+import { formatCount } from "@/lib/format";
 import { p } from "@/styles/scale";
+import { useJobFacetsQuery } from "../../api/jobApi";
 import type { JobType, WorkMode } from "../../types/job.types";
 import { JOB_TYPE_LABEL, WORK_MODE_LABEL } from "../../utils/jobLabels";
-import { SALARY_OPTIONS, hasFilters, type SearchState } from "../../utils/searchUrl";
+import { SALARY_OPTIONS, hasFilters, toFacetParams, type SearchState } from "../../utils/searchUrl";
 
 // Left filter panel (template JobSearch). The backend takes ONE work mode / job type, so these are radio groups
 // (the template's checkboxes would promise "Hybrid OR Onsite", which the API can't answer).
+// Live-job counts beside the options come from GET /jobs/facets (see toFacetParams); the last counts stay while
+// new ones load, so nothing flickers.
 
 type SearchFiltersProps = {
   state: SearchState;
@@ -30,7 +34,7 @@ function Options<T extends string | number>({
   name: string;
   legend: string;
   value: T | undefined;
-  options: { value: T | undefined; label: string }[];
+  options: { value: T | undefined; label: string; count?: number }[];
   onChange: (value: T | undefined) => void;
 }) {
   return (
@@ -38,9 +42,10 @@ function Options<T extends string | number>({
       <Cap as="legend">{legend}</Cap>
       <Choices>
         {options.map((o) => (
-          <Choice key={String(o.value ?? "any")}>
+          <Choice key={String(o.value ?? "any")} $empty={o.count === 0}>
             <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />
             {o.label}
+            {o.count !== undefined && <Count>{formatCount(o.count)}</Count>}
           </Choice>
         ))}
       </Choices>
@@ -54,6 +59,12 @@ export default function SearchFilters({ state, onChange, onClear, idPrefix }: Se
   const id = (name: string) => `${idPrefix}-${name}`;
   // Category list is short: load it whole for the dropdown and the active-filter chip.
   const categories = useMasterItemsQuery({ kind: "categories" });
+  const modeCounts = useJobFacetsQuery(toFacetParams(state, "workMode")).data?.workModes;
+  const typeCounts = useJobFacetsQuery(toFacetParams(state, "jobType")).data?.jobTypes;
+  const categoryFacets = useJobFacetsQuery(toFacetParams(state, "categoryId")).data?.categories;
+  // Facet lists leave out zero counts; once they've loaded, a missing category means 0.
+  const categoryCount = (id: string) =>
+    categoryFacets ? (categoryFacets.find((c) => c.id === id)?.count ?? 0) : undefined;
 
   return (
     <Panel aria-label="Filters">
@@ -72,7 +83,11 @@ export default function SearchFilters({ state, onChange, onClear, idPrefix }: Se
         value={state.workMode}
         options={[
           ANY,
-          ...(Object.keys(WORK_MODE_LABEL) as WorkMode[]).map((v) => ({ value: v, label: WORK_MODE_LABEL[v] })),
+          ...(Object.keys(WORK_MODE_LABEL) as WorkMode[]).map((v) => ({
+            value: v,
+            label: WORK_MODE_LABEL[v],
+            count: modeCounts && (modeCounts[v] ?? 0),
+          })),
         ]}
         onChange={(workMode) => onChange({ workMode, ...(workMode === "REMOTE" ? { cityId: undefined } : {}) })}
       />
@@ -82,7 +97,11 @@ export default function SearchFilters({ state, onChange, onClear, idPrefix }: Se
         value={state.jobType}
         options={[
           ANY,
-          ...(Object.keys(JOB_TYPE_LABEL) as JobType[]).map((v) => ({ value: v, label: JOB_TYPE_LABEL[v] })),
+          ...(Object.keys(JOB_TYPE_LABEL) as JobType[]).map((v) => ({
+            value: v,
+            label: JOB_TYPE_LABEL[v],
+            count: typeCounts && (typeCounts[v] ?? 0),
+          })),
         ]}
         onChange={(jobType) => onChange({ jobType })}
       />
@@ -121,7 +140,10 @@ export default function SearchFilters({ state, onChange, onClear, idPrefix }: Se
           placeholder="All categories"
           loading={categories.isLoading}
           value={state.categoryId}
-          options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+          options={(categories.data ?? []).map((c) => {
+            const n = categoryCount(c.id);
+            return { value: c.id, label: n === undefined ? c.name : `${c.name} (${formatCount(n)})` };
+          })}
           onChange={(categoryId?: string) => onChange({ categoryId })}
         />
       </Group>
@@ -196,8 +218,9 @@ const Choices = styled.div`
   gap: ${p(2)};
 `;
 
-/* Template radio rows (user: keep the style), just tighter. */
-const Choice = styled.label`
+/* Template radio rows (user: keep the style), just tighter. No jobs behind an option → faint, still pickable. */
+const Choice = styled.label<{ $empty?: boolean }>`
+  color: ${({ $empty }) => ($empty ? "var(--faint)" : "inherit")};
   display: flex;
   align-items: center;
   gap: ${p(10)};
@@ -212,4 +235,11 @@ const Choice = styled.label`
     accent-color: var(--brand-purple400);
     cursor: pointer;
   }
+`;
+
+const Count = styled.span`
+  margin-left: auto;
+  font-size: ${p(12)};
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
 `;

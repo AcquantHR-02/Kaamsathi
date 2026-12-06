@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Avatar, Button, Input, Skeleton } from "antd";
-import { ImageIcon, Search } from "lucide-react";
+import { Avatar, Button, Input, Skeleton, Tooltip } from "antd";
+import { Paperclip, Search } from "lucide-react";
 import styled from "styled-components";
 import PageHeader from "@/components/layout/PageHeader";
 import DataTable, { FillerRows, rowOpenProps, TableScroll } from "@/components/ui/DataTable";
@@ -341,7 +341,12 @@ function PaymentRow({ payment: p, onOpen }: { payment: PaymentRequest; onOpen: (
             {initials(p.company.name)}
           </Avatar>
           <Name title={p.company.name}>{p.company.name}</Name>
-          {p.hasScreenshot && <ImageIcon className="proof" size={14} aria-label="Screenshot attached" />}
+          {/* Paperclip = "attachment" (a picture icon read as a broken image, user 2026-12-06). */}
+          {p.hasScreenshot && (
+            <Tooltip title="Screenshot attached">
+              <Paperclip className="proof" size={14} role="img" aria-label="Screenshot attached" />
+            </Tooltip>
+          )}
         </NameCell>
       </td>
       <Muted title={p.renewal ? `${p.plan.name} · renewal` : p.plan.name}>

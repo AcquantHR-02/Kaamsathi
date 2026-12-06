@@ -1,6 +1,6 @@
 "use client";
 
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import { Wrap } from "@/components/ui/PublicParts";
 import { p } from "@/styles/scale";
 
@@ -85,4 +85,57 @@ export const IconTile = styled.span<{ $size?: number }>`
   place-items: center;
   background: var(--infot);
   color: var(--ac);
+`;
+
+/** Clickable tile (categories, cities, work types): lifts on hover, arrow slides in. */
+export const linkCard = css`
+  display: flex;
+  align-items: center;
+  gap: ${p(12)};
+  height: 100%;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: ${p(14)};
+  transition:
+    border-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease);
+
+  .go {
+    margin-left: auto;
+    flex: none;
+    color: var(--faint);
+    opacity: 0;
+    transform: translateX(-4px);
+    transition:
+      opacity var(--motion-fast) var(--motion-ease),
+      transform var(--motion-fast) var(--motion-ease);
+  }
+  &:hover {
+    border-color: var(--line2);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+  &:hover .go,
+  &:focus-visible .go {
+    opacity: 1;
+    transform: none;
+  }
+`;
+
+/** Live-job count on a tile: takes the free space, so the hover arrow sits right after it. */
+export const TileCount = styled.span`
+  margin-left: auto;
+  flex: none;
+  font-size: ${p(12)};
+  line-height: ${p(16)};
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+
+  /* && = beats linkCard's own ".go { margin-left: auto }" (same specificity otherwise: space was split). */
+  && + .go {
+    margin-left: 0;
+  }
 `;

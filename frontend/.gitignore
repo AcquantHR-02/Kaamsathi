@@ -48,3 +48,6 @@ next-env.d.ts
 /playwright/.auth/
 /e2e/
 /playwright.config.ts
+
+# old screenshot scratch (never commit)
+/audit/
