@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Admin suspend / unsuspend / transfer are in the audit log.
+  
+  Expected: 200 actions include COMPANY_SUSPENDED, COMPANY_UNSUSPENDED, OWNERSHIP_TRANSFERRED
+url: '{{baseUrl}}/api/admin/audit-log?targetId={{appCompanyId}}&size=50'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const a = pm.response.json().items.map(i => i.action);
+      pm.test('company actions logged', () => pm.expect(a).to.include.members(['COMPANY_SUSPENDED', 'COMPANY_UNSUSPENDED', 'OWNERSHIP_TRANSFERRED']));
+    language: text/javascript
+order: 7100

@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Company CLOSED → its owner may delete their account; the company row stays.
+  
+  Expected: 204
+url: '{{baseUrl}}/api/auth/me'
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{lifeOwnerToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "password": "secret123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('204 No Content', () => pm.response.to.have.status(204));
+    language: text/javascript
+order: 6800

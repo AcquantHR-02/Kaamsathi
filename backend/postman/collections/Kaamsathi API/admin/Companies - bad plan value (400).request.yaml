@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  plan must be ACTIVE or NONE.
+  
+  Expected: 400 VALIDATION_FAILED
+url: '{{baseUrl}}/api/admin/companies?plan=GOLD'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 VALIDATION_FAILED', () => {
+          pm.response.to.have.status(400);
+          pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED');
+      });
+    language: text/javascript
+order: 16400

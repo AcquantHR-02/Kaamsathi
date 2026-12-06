@@ -74,6 +74,7 @@ public class SignupService {
         User user = new User(
                 UUID.randomUUID(),
                 email,
+                request.fullName().trim(),
                 passwordEncoder.encode(request.password()),   // store only the BCrypt hash
                 role,
                 UserStatus.UNVERIFIED,                        // ACTIVE after email verification

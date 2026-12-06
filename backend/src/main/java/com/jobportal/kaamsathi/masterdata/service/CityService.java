@@ -93,6 +93,12 @@ public class CityService {
         return CityResponse.from(city);
     }
 
+    /** One item (hidden too); unknown → 404. Used by the admin audit log for "before → after" details. */
+    @Transactional(readOnly = true)
+    public CityResponse get(UUID id) {
+        return CityResponse.from(find(id));
+    }
+
     private City find(UUID id) {
         return cityRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.MASTERDATA_NOT_FOUND));

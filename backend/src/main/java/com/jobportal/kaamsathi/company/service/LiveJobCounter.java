@@ -1,5 +1,6 @@
 package com.jobportal.kaamsathi.company.service;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -11,4 +12,7 @@ public interface LiveJobCounter {
 
     /** ACTIVE jobs that are not past their 60 days */
     long countLiveJobs(UUID companyId);
+
+    /** company id → live jobs (ACTIVE, not expired, company not suspended); companies with none are left out */
+    Map<UUID, Long> liveJobsPerCompany();
 }

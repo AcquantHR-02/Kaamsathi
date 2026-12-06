@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Status filter.
+  
+  Expected: 200 only REJECTED
+url: '{{baseUrl}}/api/admin/payments?status=REJECTED&size=50'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('only REJECTED', () => pm.response.json().items.forEach(i => pm.expect(i.status).to.eql('REJECTED')));
+    language: text/javascript
+order: 1510

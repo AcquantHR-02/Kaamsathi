@@ -15,6 +15,8 @@ public enum ErrorCode {
     // same message for wrong email AND wrong password, so nobody can find out which emails exist
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Email or password is wrong"),
     ACCOUNT_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "Too many failed logins. Try again later"),
+    // rate limit (common/ratelimit): too many calls from one IP / user in a short time
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please slow down and try again shortly"),
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "This account is suspended"),
     EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "Please verify your email first"),
     // one 401 for missing, broken AND expired tokens: frontend refreshes on any 401
@@ -36,6 +38,9 @@ public enum ErrorCode {
     COMPANY_ALREADY_VERIFIED(HttpStatus.CONFLICT, "A verified company can't be edited"),
     // e.g. inviting recruiters before the admin verified the company
     COMPANY_NOT_VERIFIED(HttpStatus.CONFLICT, "Your company must be verified by the admin first"),
+    COMPANY_SUSPENDED(HttpStatus.CONFLICT, "Your company is suspended"),
+    COMPANY_CLOSED(HttpStatus.CONFLICT, "This company is closed"),
+    COMPANY_INVALID_STATE(HttpStatus.CONFLICT, "This action is not allowed in the company's current status"),
     // masterdata (skills, industries, job categories, cities): one pair of codes for all lists
     MASTERDATA_NOT_FOUND(HttpStatus.NOT_FOUND, "Item not found"),
     MASTERDATA_NAME_EXISTS(HttpStatus.CONFLICT, "An item with this name already exists"),

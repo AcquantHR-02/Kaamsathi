@@ -30,6 +30,9 @@ public class User {
     @Column(nullable = false, length = 254)
     private String email;
 
+    @Column(name = "full_name", length = 100)
+    private String fullName;              // shown everywhere; null only for old accounts that never set it
+
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
@@ -69,10 +72,11 @@ public class User {
     }
 
     // Our code uses this to make a NEW account. `now` comes from the injected Clock.
-    public User(UUID id, String email, String passwordHash, Role role, UserStatus status,
+    public User(UUID id, String email, String fullName, String passwordHash, Role role, UserStatus status,
                 UUID companyId, Instant consentAt, Instant now) {
         this.id = id;
         this.email = email;
+        this.fullName = fullName;
         this.passwordHash = passwordHash;
         this.role = role;
         this.status = status;
@@ -169,6 +173,7 @@ public class User {
 
     public UUID getId() { return id; }
     public String getEmail() { return email; }
+    public String getFullName() { return fullName; }
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
     public UserStatus getStatus() { return status; }
@@ -179,4 +184,10 @@ public class User {
     public Instant getConsentAt() { return consentAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    // the user (or the seeker profile save) changes the display name
+    public void rename(String fullName, Instant now) {
+        this.fullName = fullName;
+        this.updatedAt = now;
+    }
 }

@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Job writes are blocked too.
+  
+  Expected: 409 COMPANY_SUSPENDED
+url: '{{baseUrl}}/api/jobs/{{lifeJobId}}/close'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{appOwnerToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+      pm.test('code COMPANY_SUSPENDED', () => pm.expect(pm.response.json().code).to.eql('COMPANY_SUSPENDED'));
+    language: text/javascript
+order: 3700

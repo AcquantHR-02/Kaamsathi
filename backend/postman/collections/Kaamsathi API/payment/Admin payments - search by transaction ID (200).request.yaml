@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  #22: q = company name OR transaction ID contains (any case).
+  
+  Expected: 200; every row's transaction ID or company name contains q
+url: '{{baseUrl}}/api/admin/payments?q={{searchTxn}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const q = pm.collectionVariables.get('searchTxn').toLowerCase();
+      pm.test('found, all match q', () => {
+          pm.expect(body.totalItems).to.be.at.least(1);
+          body.items.forEach(p => pm.expect((p.transactionId + ' ' + p.company.name).toLowerCase()).to.include(q));
+      });
+    language: text/javascript
+order: 18300

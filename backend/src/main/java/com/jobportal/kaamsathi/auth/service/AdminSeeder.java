@@ -32,15 +32,18 @@ public class AdminSeeder implements ApplicationRunner {
     private final Clock clock;
     private final String adminEmail;
     private final String adminPassword;
+    private final String adminName;
 
     public AdminSeeder(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock,
                        @Value("${app.admin.email}") String adminEmail,
-                       @Value("${app.admin.password}") String adminPassword) {
+                       @Value("${app.admin.password}") String adminPassword,
+                       @Value("${app.admin.name}") String adminName) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
+        this.adminName = adminName.isBlank() ? "Admin" : adminName.trim();   // ADMIN_NAME= (empty) → "Admin"
     }
 
     @Override
@@ -51,14 +54,21 @@ public class AdminSeeder implements ApplicationRunner {
         }
 
         String email = adminEmail.trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmail(email)) {
-            return;   // already there: never overwrite (password may have been changed since)
+        var existing = userRepository.findByEmail(email);
+        if (existing.isPresent()) {
+            // already there: never overwrite the password. Only fill a missing name (accounts made before V28).
+            if (existing.get().getFullName() == null) {
+                existing.get().rename(adminName, Instant.now(clock));
+                userRepository.save(existing.get());
+            }
+            return;
         }
 
         Instant now = Instant.now(clock);
         userRepository.save(new User(
                 UUID.randomUUID(),
                 email,
+                adminName,
                 passwordEncoder.encode(adminPassword),   // BCrypt, like everyone else
                 Role.ADMIN,
                 UserStatus.ACTIVE,                       // admin needs no email verification

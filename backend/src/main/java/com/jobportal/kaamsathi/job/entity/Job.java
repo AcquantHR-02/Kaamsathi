@@ -93,6 +93,10 @@ public class Job {
     @Column(name = "blocked_reason", length = 500)
     private String blockedReason;         // only when BLOCKED (admin moderation)
 
+    // copy of "company is SUSPENDED" (V26). Written only by bulk UPDATEs in JobRepository; hides the job, keeps its status.
+    @Column(name = "company_suspended", nullable = false, insertable = false, updatable = false)
+    private boolean companySuspended;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -152,9 +156,9 @@ public class Job {
         return !now.isBefore(expiresAt);
     }
 
-    // visible to the public: ACTIVE and not past expiry
+    // visible to the public: ACTIVE, not past expiry, company not suspended
     public boolean isLive(Instant now) {
-        return isActive() && !isPastExpiry(now);
+        return isActive() && !isPastExpiry(now) && !companySuspended;
     }
 
     // full replace of the editable fields. Status, company, poster and expiry stay the same.
@@ -229,6 +233,7 @@ public class Job {
     public Instant getClosedAt() { return closedAt; }
     public Instant getExpiryRemindedAt() { return expiryRemindedAt; }
     public String getBlockedReason() { return blockedReason; }
+    public boolean isCompanySuspended() { return companySuspended; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public Set<UUID> getSkillIds() { return Collections.unmodifiableSet(skillIds); }  // read-only view

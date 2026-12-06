@@ -1,7 +1,9 @@
 package com.jobportal.kaamsathi.application.repository;
 
+import org.springframework.data.repository.query.Param;
 import com.jobportal.kaamsathi.application.entity.Application;
 import com.jobportal.kaamsathi.application.entity.ApplicationStatus;
+import com.jobportal.kaamsathi.common.dto.DailyCount;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import jakarta.persistence.LockModeType;
@@ -122,4 +124,20 @@ public interface ApplicationRepository extends JpaRepository<Application, UUID> 
               AND a.status <> 'WITHDRAWN'
             GROUP BY a.company_id""")
     List<CompanyReplyStats> replyStats(Instant from, Instant to);
+
+    // admin company page: applications received since a date
+    long countByCompanyIdAndCreatedAtGreaterThanEqual(UUID companyId, Instant since);
+
+    // admin jobs list: applications per job, one query for the page
+    @Query("SELECT a.jobId AS jobId, COUNT(a) AS total FROM Application a WHERE a.jobId IN :jobIds GROUP BY a.jobId")
+    List<JobApplicationCount> countByJobIds(@Param("jobIds") Collection<UUID> jobIds);
+
+    // admin dashboard trends: applications per day, day in the given offset (e.g. '+05:30' = IST), [from, to)
+    @Query(value = """
+            SELECT DATE_FORMAT(CONVERT_TZ(created_at, '+00:00', :offset), '%Y-%m-%d') AS day, COUNT(*) AS total
+            FROM applications
+            WHERE created_at >= :from AND created_at < :to
+            GROUP BY day""", nativeQuery = true)
+    List<DailyCount> countPerDay(@Param("from") Instant from, @Param("to") Instant to,
+                                 @Param("offset") String offset);
 }

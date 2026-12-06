@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Public job page hides jobs of a suspended company.
+  
+  Expected: 404 JOB_NOT_FOUND
+url: '{{baseUrl}}/api/jobs/{{lifeJobId}}'
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('404 Not Found', () => pm.response.to.have.status(404));
+      pm.test('code JOB_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('JOB_NOT_FOUND'));
+    language: text/javascript
+order: 3400

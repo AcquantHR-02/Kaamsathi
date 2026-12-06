@@ -1,0 +1,15 @@
+$kind: http-request
+description: |-
+  The public list must not open /api/companies/me.
+  
+  Expected: 401 INVALID_TOKEN
+url: '{{baseUrl}}/api/companies/me'
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('401 Unauthorized', () => pm.response.to.have.status(401));
+    language: text/javascript
+order: 33500

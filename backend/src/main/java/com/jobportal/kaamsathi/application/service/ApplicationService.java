@@ -1,5 +1,7 @@
 package com.jobportal.kaamsathi.application.service;
 
+import com.jobportal.kaamsathi.application.repository.JobApplicationCount;
+import com.jobportal.kaamsathi.company.service.CompanyService;
 import com.jobportal.kaamsathi.application.dto.ApplicantSummaryResponse;
 import com.jobportal.kaamsathi.application.dto.ApplicationDetailResponse;
 import com.jobportal.kaamsathi.application.dto.ApplicationResponse;
@@ -18,6 +20,7 @@ import com.jobportal.kaamsathi.application.repository.ApplicationStatusHistoryRe
 import com.jobportal.kaamsathi.auth.service.UserService;
 import com.jobportal.kaamsathi.file.dto.FileContent;
 import com.jobportal.kaamsathi.file.service.FileService;
+import com.jobportal.kaamsathi.common.dto.DailyCount;
 import com.jobportal.kaamsathi.common.dto.PageResponse;
 import com.jobportal.kaamsathi.common.exception.ApiException;
 import com.jobportal.kaamsathi.common.exception.ErrorCode;
@@ -34,8 +37,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -59,6 +64,7 @@ public class ApplicationService {
     private final SeekerProfileService seekerProfileService;
     private final UserService userService;
     private final FileService fileService;
+    private final CompanyService companyService;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
@@ -66,7 +72,7 @@ public class ApplicationService {
                               ApplicationStatusHistoryRepository historyRepository,
                               ApplicationNoteRepository noteRepository, JobService jobService,
                               JobSearchService jobSearchService, SeekerProfileService seekerProfileService,
-                              UserService userService, FileService fileService,
+                              UserService userService, FileService fileService, CompanyService companyService,
                               ApplicationEventPublisher events, Clock clock) {
         this.applicationRepository = applicationRepository;
         this.historyRepository = historyRepository;
@@ -76,6 +82,7 @@ public class ApplicationService {
         this.seekerProfileService = seekerProfileService;
         this.userService = userService;
         this.fileService = fileService;
+        this.companyService = companyService;
         this.events = events;
         this.clock = clock;
     }
@@ -164,6 +171,12 @@ public class ApplicationService {
         return applicationRepository.countByCreatedAtGreaterThanEqual(since);
     }
 
+    /** Admin dashboard trends: applications submitted per day in [from, to); offset like "+05:30". */
+    @Transactional(readOnly = true)
+    public Map<LocalDate, Long> countPerDay(Instant from, Instant to, String offset) {
+        return DailyCount.toMap(applicationRepository.countPerDay(from, to, offset));
+    }
+
     // ---- company side (owner / recruiter) ----
 
     /**
@@ -210,6 +223,7 @@ public class ApplicationService {
         Application application = applicationRepository
                 .findForUpdateByIdAndCompanyId(applicationId, myCompanyId(userId))
                 .orElseThrow(() -> new ApiException(ErrorCode.APPLICATION_NOT_FOUND));
+        companyService.requireActive(application.getCompanyId());   // suspended / closed company = read-only
 
         ApplicationStatus before = application.getStatus();
         if (!application.moveTo(target, clock.instant())) {
@@ -229,6 +243,7 @@ public class ApplicationService {
     @Transactional
     public NoteResponse addNote(UUID userId, UUID applicationId, String text) {
         Application application = findCompanyApplication(userId, applicationId);
+        companyService.requireActive(application.getCompanyId());
         ApplicationNote note = new ApplicationNote(UUID.randomUUID(), application.getId(), userId, text.trim(),
                 clock.instant());
         noteRepository.save(note);
@@ -239,6 +254,7 @@ public class ApplicationService {
     @Transactional
     public void deleteNote(UUID userId, UUID applicationId, UUID noteId) {
         Application application = findCompanyApplication(userId, applicationId);
+        companyService.requireActive(application.getCompanyId());
         ApplicationNote note = noteRepository.findByIdAndApplicationId(noteId, application.getId())
                 .orElseThrow(() -> new ApiException(ErrorCode.NOTE_NOT_FOUND));
         if (!note.isWrittenBy(userId)) {
@@ -251,6 +267,7 @@ public class ApplicationService {
     @Transactional
     public CompanyApplicationResponse rate(UUID userId, UUID applicationId, Integer rating) {
         Application application = findCompanyApplication(userId, applicationId);
+        companyService.requireActive(application.getCompanyId());
         application.rate(rating);
         return CompanyApplicationResponse.from(application, timelineOf(applicationId), notesOf(applicationId));
     }
@@ -302,5 +319,21 @@ public class ApplicationService {
 
     private JobSummaryResponse card(UUID jobId) {
         return jobSearchService.cardsByIds(List.of(jobId)).get(jobId);
+    }
+
+    /** admin company page: applications received since a date */
+    @Transactional(readOnly = true)
+    public long countForCompanySince(UUID companyId, Instant since) {
+        return applicationRepository.countByCompanyIdAndCreatedAtGreaterThanEqual(companyId, since);
+    }
+
+    /** admin jobs list: job id → number of applications (jobs with none are missing = 0) */
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> countByJobIds(Collection<UUID> jobIds) {
+        if (jobIds.isEmpty()) {
+            return Map.of();
+        }
+        return applicationRepository.countByJobIds(jobIds).stream()
+                .collect(Collectors.toMap(JobApplicationCount::getJobId, JobApplicationCount::getTotal));
     }
 }

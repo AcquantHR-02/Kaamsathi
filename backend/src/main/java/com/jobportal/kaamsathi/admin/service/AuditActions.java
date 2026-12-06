@@ -20,6 +20,10 @@ public final class AuditActions {
     }
 
     private static final String ID = "[0-9a-fA-F-]{36}";
+
+    /** every targetType a row can have (audit-log filter `targetType=` accepts only these) */
+    public static final List<String> TARGET_TYPES =
+            List.of("USER", "COMPANY", "JOB", "PAYMENT", "PLAN", "SKILL", "CITY", "INDUSTRY", "JOB_CATEGORY");
     private static final List<Rule> RULES = new ArrayList<>();
 
     static {
@@ -29,6 +33,10 @@ public final class AuditActions {
         rule("DELETE", "/api/admin/users/{id}", "USER_DELETED", "USER");
         rule("POST", "/api/companies/{id}/verify", "COMPANY_VERIFIED", "COMPANY");
         rule("POST", "/api/companies/{id}/reject", "COMPANY_REJECTED", "COMPANY");
+        rule("POST", "/api/admin/companies/{id}/suspend", "COMPANY_SUSPENDED", "COMPANY");
+        rule("POST", "/api/admin/companies/{id}/unsuspend", "COMPANY_UNSUSPENDED", "COMPANY");
+        rule("POST", "/api/admin/companies/{id}/close", "COMPANY_CLOSED", "COMPANY");
+        rule("POST", "/api/admin/companies/{id}/transfer-ownership", "OWNERSHIP_TRANSFERRED", "COMPANY");
         rule("POST", "/api/admin/jobs/{id}/block", "JOB_BLOCKED", "JOB");
         rule("POST", "/api/admin/jobs/{id}/unblock", "JOB_UNBLOCKED", "JOB");
         rule("POST", "/api/admin/payments/{id}/approve", "PAYMENT_APPROVED", "PAYMENT");

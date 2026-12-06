@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  #25: `from` / `to` = IST calendar dates, both inclusive. This run signed up users today.
+  
+  Expected: 200 page, every createdAt is today (IST), totalItems >= 1
+url: '{{baseUrl}}/api/admin/users?from={{todayIst}}&to={{todayIst}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('todayIst', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const today = pm.collectionVariables.get('todayIst');
+      pm.test('at least one user, all joined today (IST)', () => {
+          pm.expect(body.totalItems).to.be.at.least(1);
+          body.items.forEach(u => pm.expect(new Date(Date.parse(u.createdAt) + 330 * 60000).toISOString().slice(0, 10)).to.eql(today));
+      });
+    language: text/javascript
+order: 16000

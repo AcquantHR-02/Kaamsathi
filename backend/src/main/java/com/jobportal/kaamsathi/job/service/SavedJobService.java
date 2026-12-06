@@ -54,7 +54,7 @@ public class SavedJobService {
     @Transactional
     public void save(UUID seekerId, UUID jobId) {
         Instant now = clock.instant();
-        jobRepository.findByIdAndStatusAndExpiresAtAfter(jobId, JobStatus.ACTIVE, now)
+        jobRepository.findByIdAndStatusAndExpiresAtAfterAndCompanySuspendedFalse(jobId, JobStatus.ACTIVE, now)
                 .orElseThrow(() -> new ApiException(ErrorCode.JOB_NOT_FOUND));
 
         SavedJobId id = new SavedJobId(seekerId, jobId);

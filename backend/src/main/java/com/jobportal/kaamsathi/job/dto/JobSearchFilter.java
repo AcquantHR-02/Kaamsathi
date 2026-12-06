@@ -11,6 +11,7 @@ import java.util.UUID;
  */
 public record JobSearchFilter(
         String q,
+        UUID companyId,             // #26: one company's live jobs (company page)
         UUID cityId,
         UUID categoryId,
         UUID skillId,

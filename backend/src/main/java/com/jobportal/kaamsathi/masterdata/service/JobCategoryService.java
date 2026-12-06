@@ -90,6 +90,12 @@ public class JobCategoryService {
         return JobCategoryResponse.from(category);
     }
 
+    /** One item (hidden too); unknown → 404. Used by the admin audit log for "before → after" details. */
+    @Transactional(readOnly = true)
+    public JobCategoryResponse get(UUID id) {
+        return JobCategoryResponse.from(find(id));
+    }
+
     private JobCategory find(UUID id) {
         return categoryRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.MASTERDATA_NOT_FOUND));

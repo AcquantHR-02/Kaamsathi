@@ -25,8 +25,8 @@ public class Company {
     private UUID id;
 
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "owner_id", nullable = false, length = 36)
-    private UUID ownerId;                 // plain id, not @ManyToOne: users belong to the auth module
+    @Column(name = "owner_id", length = 36)
+    private UUID ownerId;                 // plain id (users belong to auth); null = owner deleted after CLOSE
 
     @Column(nullable = false, length = 150)
     private String name;
@@ -52,6 +52,21 @@ public class Company {
 
     @Column(name = "rejection_reason", length = 500)
     private String rejectionReason;       // only when REJECTED
+
+    @Column(name = "status_reason", length = 500)
+    private String statusReason;          // why SUSPENDED / CLOSED
+
+    @Column(name = "closed_at")
+    private Instant closedAt;             // when CLOSED
+
+    @Column(name = "submitted_at", nullable = false)
+    private Instant submittedAt;          // last time sent for review (register / resubmit)
+
+    @Column(nullable = false)
+    private boolean resubmitted;          // last submit came after a rejection
+
+    @Column(name = "verified_at")
+    private Instant verifiedAt;           // when the admin verified it
 
     // employer response score (V22). Written by CompanyRepository bulk UPDATEs (daily job), read here.
     @JdbcTypeCode(SqlTypes.TINYINT)
@@ -90,6 +105,8 @@ public class Company {
         this.location = location;
         this.status = CompanyStatus.PENDING;
         this.rejectionReason = null;
+        this.submittedAt = now;
+        this.resubmitted = false;
         this.createdAt = now;
         this.updatedAt = now;
     }
@@ -110,6 +127,7 @@ public class Company {
     public void verify(Instant now) {
         status = CompanyStatus.VERIFIED;
         rejectionReason = null;
+        verifiedAt = now;
         updatedAt = now;
     }
 
@@ -124,6 +142,36 @@ public class Company {
         return status == CompanyStatus.VERIFIED;
     }
 
+    public boolean isSuspended() {
+        return status == CompanyStatus.SUSPENDED;
+    }
+
+    public boolean isClosed() {
+        return status == CompanyStatus.CLOSED;
+    }
+
+    // admin: VERIFIED → SUSPENDED (who may call it is checked in the service)
+    public void suspend(String reason, Instant now) {
+        status = CompanyStatus.SUSPENDED;
+        statusReason = reason;
+        updatedAt = now;
+    }
+
+    // admin: SUSPENDED → VERIFIED, reason cleared
+    public void unsuspend(Instant now) {
+        status = CompanyStatus.VERIFIED;
+        statusReason = null;
+        updatedAt = now;
+    }
+
+    // owner / main admin: → CLOSED (final)
+    public void close(String reason, Instant now) {
+        status = CompanyStatus.CLOSED;
+        statusReason = reason;
+        closedAt = now;
+        updatedAt = now;
+    }
+
     // owner fixes the details. A REJECTED company goes back to PENDING (resubmit) and the old reason is cleared.
     public void updateDetails(String name, String gstin, String website, String industry,
                               String size, String location, Instant now) {
@@ -136,6 +184,8 @@ public class Company {
         if (status == CompanyStatus.REJECTED) {
             status = CompanyStatus.PENDING;
             rejectionReason = null;
+            submittedAt = now;             // back in the queue
+            resubmitted = true;
         }
         updatedAt = now;
     }
@@ -156,6 +206,11 @@ public class Company {
     public String getLocation() { return location; }
     public CompanyStatus getStatus() { return status; }
     public String getRejectionReason() { return rejectionReason; }
+    public String getStatusReason() { return statusReason; }
+    public Instant getClosedAt() { return closedAt; }
+    public Instant getSubmittedAt() { return submittedAt; }
+    public boolean isResubmitted() { return resubmitted; }
+    public Instant getVerifiedAt() { return verifiedAt; }
     public Integer getResponseRate() { return responseRate; }
     public int getResponseBasis() { return responseBasis; }
     public Instant getResponseScoreAt() { return responseScoreAt; }

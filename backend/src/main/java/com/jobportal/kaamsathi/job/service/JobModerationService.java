@@ -1,9 +1,11 @@
 package com.jobportal.kaamsathi.job.service;
 
+import com.jobportal.kaamsathi.common.dto.DailyCount;
 import com.jobportal.kaamsathi.common.dto.PageResponse;
 import com.jobportal.kaamsathi.common.exception.ApiException;
 import com.jobportal.kaamsathi.common.exception.ErrorCode;
 import com.jobportal.kaamsathi.common.util.Paging;
+import com.jobportal.kaamsathi.job.dto.AdminJobFilter;
 import com.jobportal.kaamsathi.job.dto.JobResponse;
 import com.jobportal.kaamsathi.job.entity.Job;
 import com.jobportal.kaamsathi.job.entity.JobStatus;
@@ -14,9 +16,13 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Collection;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -36,9 +42,18 @@ public class JobModerationService {
         this.clock = clock;
     }
 
+    /**
+     * Admin list with search. q null = no search; else title contains q OR company id in companyIds
+     * (the caller finds companies by name, the job module never reads the companies table).
+     */
     @Transactional(readOnly = true)
-    public PageResponse<JobResponse> list(JobStatus status, Integer page, Integer size) {
-        return PageResponse.from(jobRepository.findForAdmin(status, Paging.of(page, size)), JobResponse::from);
+    public PageResponse<JobResponse> list(AdminJobFilter f, Integer page, Integer size) {
+        // MySQL can't do "IN ()": an id that matches nothing keeps the query valid
+        Collection<UUID> ids = f.nameCompanyIds() == null || f.nameCompanyIds().isEmpty()
+                ? List.of(new UUID(0, 0)) : f.nameCompanyIds();
+        return PageResponse.from(jobRepository.searchForAdmin(f.status(), f.q(), ids, f.companyId(), f.cityId(),
+                f.categoryId(), f.workMode(), f.jobType(), f.posted().start(), f.posted().end(),
+                Paging.of(page, size)), JobResponse::from);
     }
 
     /** Any status except BLOCKED → BLOCKED. A live job's waiting applicants are closed politely (JobClosed). */
@@ -80,6 +95,18 @@ public class JobModerationService {
     public long countExpiringWithin(Duration window) {
         Instant now = clock.instant();
         return jobRepository.countByStatusAndExpiresAtBetween(JobStatus.ACTIVE, now, now.plus(window));
+    }
+
+    /** Admin dashboard trends: jobs posted per day in [from, to); offset like "+05:30". */
+    @Transactional(readOnly = true)
+    public Map<LocalDate, Long> countPostedPerDay(Instant from, Instant to, String offset) {
+        return DailyCount.toMap(jobRepository.countPerDay(from, to, offset));
+    }
+
+    /** One job, any status; unknown → 404. Used by the admin audit log for "before → after" details. */
+    @Transactional(readOnly = true)
+    public JobResponse get(UUID jobId) {
+        return JobResponse.from(find(jobId));
     }
 
     private Job find(UUID jobId) {

@@ -93,6 +93,12 @@ public class SkillService {
         return SkillResponse.from(skill);
     }
 
+    /** One item (hidden too); unknown → 404. Used by the admin audit log for "before → after" details. */
+    @Transactional(readOnly = true)
+    public SkillResponse get(UUID id) {
+        return SkillResponse.from(find(id));
+    }
+
     private Skill find(UUID id) {
         return skillRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.MASTERDATA_NOT_FOUND));

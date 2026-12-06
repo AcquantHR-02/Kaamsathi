@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  #27: public, cacheable 5 minutes.
+  
+  Expected: 200 {liveJobs, verifiedCompanies, jobsPostedThisWeek, applicationsAnsweredPercent (null = nothing counted)} + Cache-Control max-age=300
+url: '{{baseUrl}}/api/jobs/stats'
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('numbers', () => {
+          pm.expect(body.liveJobs).to.be.a('number').and.at.least(1);
+          pm.expect(body.verifiedCompanies).to.be.a('number').and.at.least(1);
+          pm.expect(body.jobsPostedThisWeek).to.be.a('number').and.at.least(1);
+          pm.expect(body).to.have.property('applicationsAnsweredPercent');
+      });
+      pm.test('cacheable 5 minutes', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('max-age=300'));
+    language: text/javascript
+order: 33100

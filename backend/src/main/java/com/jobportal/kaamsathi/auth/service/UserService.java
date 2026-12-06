@@ -1,5 +1,6 @@
 package com.jobportal.kaamsathi.auth.service;
 
+import com.jobportal.kaamsathi.auth.dto.UserBrief;
 import com.jobportal.kaamsathi.auth.dto.UserResponse;
 import com.jobportal.kaamsathi.auth.entity.User;
 import com.jobportal.kaamsathi.auth.entity.UserStatus;
@@ -16,9 +17,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Comparator;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,14 +40,16 @@ public class UserService {
     private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
     private final FileService fileService;
+    private final MainAdmin mainAdmin;
     private final Clock clock;
 
     public UserService(UserRepository userRepository, TokenService tokenService,
-                       PasswordEncoder passwordEncoder, FileService fileService, Clock clock) {
+                       PasswordEncoder passwordEncoder, FileService fileService, MainAdmin mainAdmin, Clock clock) {
         this.userRepository = userRepository;
         this.tokenService = tokenService;
         this.passwordEncoder = passwordEncoder;
         this.fileService = fileService;
+        this.mainAdmin = mainAdmin;
         this.clock = clock;
     }
 
@@ -58,6 +65,22 @@ public class UserService {
         if (!passwordEncoder.matches(password, owner.getPasswordHash())) {
             throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
         }
+        swapOwner(companyId, owner, newOwnerId);
+    }
+
+    /**
+     * ADMIN moves ownership (owner must leave, company keeps running). No password: the admin decides.
+     * Same rules for the new owner: ACTIVE recruiter of this company (404 / 409).
+     */
+    @Transactional
+    public void transferOwnershipByAdmin(UUID companyId, UUID ownerId, UUID newOwnerId) {
+        User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        swapOwner(companyId, owner, newOwnerId);
+    }
+
+    // old owner → RECRUITER (stays in the team), recruiter → COMPANY_OWNER; both log in again
+    private void swapOwner(UUID companyId, User owner, UUID newOwnerId) {
         User newOwner = userRepository.findById(newOwnerId)
                 .filter(u -> u.getRole() == Role.RECRUITER && companyId.equals(u.getCompanyId()))
                 .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
@@ -177,6 +200,17 @@ public class UserService {
         return userRepository.countByCreatedAtGreaterThanEqual(since);
     }
 
+    /** Admin dashboard trends: role → day → accounts created (admins left out) in [from, to); offset like "+05:30". */
+    @Transactional(readOnly = true)
+    public Map<Role, Map<LocalDate, Long>> countSignupsPerDay(Instant from, Instant to, String offset) {
+        Map<Role, Map<LocalDate, Long>> byRole = new EnumMap<>(Role.class);
+        for (var row : userRepository.countSignupsPerDay(from, to, offset)) {
+            byRole.computeIfAbsent(Role.valueOf(row.getRole()), r -> new HashMap<>())
+                    .put(LocalDate.parse(row.getDay()), row.getTotal());
+        }
+        return byRole;
+    }
+
     @Transactional(readOnly = true)
     public long countSuspended() {
         return userRepository.countByStatus(UserStatus.SUSPENDED);
@@ -203,5 +237,63 @@ public class UserService {
         }
         return userRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(User::getId, User::getEmail));
+    }
+
+    // ---- company suspend / close helpers ----
+
+    /** Password check for risky actions (close company). Wrong → 401 INVALID_CREDENTIALS. */
+    @Transactional(readOnly = true)
+    public void checkPassword(UUID userId, String password) {
+        User user = findMe(userId);
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
+        }
+    }
+
+    /** true if this user is the MAIN admin (ADMIN_EMAIL), checked on the DB row */
+    @Transactional(readOnly = true)
+    public boolean isMainAdmin(UUID userId) {
+        return userRepository.findById(userId).map(mainAdmin::is).orElse(false);
+    }
+
+    /** Company closed → every recruiter leaves the team (account stays, logged out). The owner stays linked. */
+    @Transactional
+    public void removeAllRecruiters(UUID companyId) {
+        Instant now = clock.instant();
+        userRepository.findByCompanyIdAndRoleOrderByCreatedAtAsc(companyId, Role.RECRUITER).forEach(r -> {
+            r.leaveCompany(now);
+            tokenService.revokeAll(r.getId());
+        });
+    }
+
+    // ---- admin company screens ----
+
+    /** id → small user card, one query (deleted users simply missing) */
+    @Transactional(readOnly = true)
+    public Map<UUID, UserBrief> briefsByIds(Collection<UUID> ids) {
+        return userRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(User::getId, UserService::brief));
+    }
+
+    /** the company's people: owner first, then recruiters oldest first */
+    @Transactional(readOnly = true)
+    public List<UserBrief> teamOf(UUID companyId) {
+        return userRepository.findByCompanyId(companyId).stream()
+                .sorted(Comparator.comparing((User u) -> u.getRole() != Role.COMPANY_OWNER)
+                        .thenComparing(User::getCreatedAt))
+                .map(UserService::brief)
+                .toList();
+    }
+
+    private static UserBrief brief(User u) {
+        return new UserBrief(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getStatus(), u.getStatus() != UserStatus.UNVERIFIED);
+    }
+
+    /** PUT /api/auth/me and the seeker profile save: change the display name. Gone user → 401. */
+    @Transactional
+    public UserResponse rename(UUID userId, String fullName) {
+        User user = findMe(userId);
+        user.rename(fullName.trim(), clock.instant());
+        return UserResponse.from(user);
     }
 }

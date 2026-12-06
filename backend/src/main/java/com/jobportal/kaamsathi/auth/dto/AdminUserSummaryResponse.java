@@ -16,6 +16,7 @@ import java.util.UUID;
 public record AdminUserSummaryResponse(
         UUID id,
         String email,
+        String fullName,
         Role role,
         UserStatus status,
         UUID photoFileId,
@@ -25,17 +26,20 @@ public record AdminUserSummaryResponse(
         boolean mainAdmin           // the ADMIN_EMAIL account
 ) {
 
-    public static AdminUserSummaryResponse from(User user, String companyName, boolean mainAdmin) {
+    // companyClosed = the user's company is CLOSED → they no longer "own" a running company (may be deleted)
+    public static AdminUserSummaryResponse from(User user, String companyName, boolean companyClosed,
+                                                boolean mainAdmin) {
         UUID companyId = user.getCompanyId();
         return new AdminUserSummaryResponse(
                 user.getId(),
                 user.getEmail(),
+                user.getFullName(),
                 user.getRole(),
                 user.getStatus(),
                 user.getPhotoFileId(),
                 user.getCreatedAt(),
                 companyId == null ? null : new NamedRef(companyId, companyName),
-                user.getRole() == Role.COMPANY_OWNER && companyId != null,
+                user.getRole() == Role.COMPANY_OWNER && companyId != null && !companyClosed,
                 mainAdmin);
     }
 }

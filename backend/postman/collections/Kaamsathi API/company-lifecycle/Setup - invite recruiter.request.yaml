@@ -1,0 +1,32 @@
+$kind: http-request
+description: |-
+  Owner invites a recruiter (future new owner). Email made in the pre-step below.
+  
+  Expected: 201 + X-Dev-Invite-Token header
+url: '{{baseUrl}}/api/auth/invites'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{appOwnerToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{lifeRecruiterEmail}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('lifeRecruiterEmail', 'liferecruiter' + Date.now() + '@test.com');
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('lifeInviteToken', pm.response.headers.get('X-Dev-Invite-Token'));
+    language: text/javascript
+order: 1000

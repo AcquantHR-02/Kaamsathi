@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  This payment had no screenshot.
+  
+  Expected: 404 FILE_NOT_FOUND
+url: '{{baseUrl}}/api/admin/payments/{{paymentId2}}/screenshot'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('404 Not Found', () => pm.response.to.have.status(404));
+      pm.test('code FILE_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('FILE_NOT_FOUND'));
+    language: text/javascript
+order: 1530

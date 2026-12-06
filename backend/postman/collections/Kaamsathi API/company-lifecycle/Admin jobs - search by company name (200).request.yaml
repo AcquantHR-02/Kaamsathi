@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  q matches the company name; items carry company name, New-employer tag and application count.
+  
+  Expected: 200 {"items":[{"id":"...","title":"...","company":{"id":"{{appCompanyId}}","name":"..."},"newEmployer":true,"applications":N}]}
+url: '{{baseUrl}}/api/admin/jobs?q={{lifeCompanyName}}&size=50'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const items = pm.response.json().items;
+      pm.test('found jobs of the company', () => { pm.expect(items.length).to.be.above(0); items.forEach(i => pm.expect(i.company.name).to.include(pm.collectionVariables.get('lifeCompanyName'))); });
+      pm.test('flat job fields + extras', () => { pm.expect(items[0].title).to.be.a('string'); pm.expect(items[0].newEmployer).to.be.a('boolean'); pm.expect(items[0].applications).to.be.a('number'); });
+      const applied = items.find(i => i.id === pm.collectionVariables.get('appJobId'));
+      pm.test('applied job counts its application', () => pm.expect(applied.applications).to.be.at.least(1));
+    language: text/javascript
+order: 1400

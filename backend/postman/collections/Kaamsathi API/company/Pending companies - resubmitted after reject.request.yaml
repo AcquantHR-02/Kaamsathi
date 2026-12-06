@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  After reject + edit the company is back in the queue, marked resubmitted.
+  
+  Expected: 200 item {"id":"{{companyId}}","resubmitted":true}
+url: '{{baseUrl}}/api/companies/pending'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const c = pm.response.json().find(i => i.id === pm.collectionVariables.get('companyId'));
+      pm.test('resubmitted', () => pm.expect(c.resubmitted).to.eql(true));
+    language: text/javascript
+order: 13650

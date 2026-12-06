@@ -61,6 +61,10 @@ DEV_EXPOSE_TOKENS=true
 Then signup (and resend-otp) returns the 6-digit OTP in the `X-Dev-Verify-Token` header and
 "Verify email - success" uses it. Without it, the verify/login tests fail.
 
+The full run logs in many times per second, so also turn rate limits off for that run
+(`RATE_LIMIT_ENABLED=false` in `.env`, or start the jar with `--app.rate-limit.enabled=false`).
+With limits on, the run stops early with 429 `RATE_LIMITED`. Switch them back on afterwards.
+
 ## Run from the terminal (easiest)
 Start the app first (`KaamsathiApplication`, port 8080), then in `backend/`:
 
@@ -85,3 +89,5 @@ Add `<Name>.request.yaml` in the module folder (create the folder + its
 `'{{baseUrl}}'`. Run lint, then run the collection.
 
 No passwords/secrets are stored here.
+- `todayIst` ← date-filter requests (admin/, payment/); `searchTxn` ← payment/"Admin payments - renewal, reviewer, period (200)"
+- `company-lifecycle/`: `lifeRecruiterEmail`, `lifeInviteToken`, `lifeRecruiterId`, `lifeJobId`, `lifeOwnerToken` (runs LAST: closes the application/ company).

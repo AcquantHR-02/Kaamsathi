@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Queue items carry the owner card and when they were submitted.
+  
+  Expected: 200 [{"id":"{{companyId}}","owner":{"email":"{{companyOwnerEmail}}","emailVerified":true},"submittedAt":"...","resubmitted":false}]
+url: '{{baseUrl}}/api/companies/pending'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const c = pm.response.json().find(i => i.id === pm.collectionVariables.get('companyId'));
+      pm.test('owner card', () => { pm.expect(c.owner.email).to.eql(pm.collectionVariables.get('companyOwnerEmail')); pm.expect(c.owner.emailVerified).to.eql(true); });
+      pm.test('first submit', () => { pm.expect(c.submittedAt).to.be.a('string'); pm.expect(c.resubmitted).to.eql(false); });
+    language: text/javascript
+order: 11100

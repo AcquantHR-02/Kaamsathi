@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Billing history: every payment of one company, newest first, with hasScreenshot.
+  
+  Expected: 200 {"items":[{"companyId":"{{appCompanyId}}","hasScreenshot":true|false,...}]}
+url: '{{baseUrl}}/api/admin/payments?companyId={{appCompanyId}}&size=50'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const items = pm.response.json().items;
+      pm.test('only this company', () => items.forEach(i => pm.expect(i.companyId).to.eql(pm.collectionVariables.get('appCompanyId'))));
+      pm.test('hasScreenshot flags', () => { pm.expect(items.find(i => i.id === pm.collectionVariables.get('paymentId')).hasScreenshot).to.eql(true); pm.expect(items.find(i => i.id === pm.collectionVariables.get('paymentId2')).hasScreenshot).to.eql(false); });
+    language: text/javascript
+order: 1500

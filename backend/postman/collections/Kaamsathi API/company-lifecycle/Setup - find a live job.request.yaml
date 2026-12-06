@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Pick one ACTIVE job of the company [lifeJobId].
+  
+  Expected: 200 list with an ACTIVE job
+url: '{{baseUrl}}/api/jobs/mine'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{appOwnerToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const live = pm.response.json().find(j => j.status === 'ACTIVE' && new Date(j.expiresAt) > new Date());
+      pm.test('has a live job', () => pm.expect(live).to.not.be.undefined);
+      pm.collectionVariables.set('lifeJobId', live.id);
+    language: text/javascript
+order: 1200

@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Admin hands the company to the recruiter (old owner becomes a recruiter).
+  
+  Expected: 200 {"ownerId":"{{lifeRecruiterId}}"}
+url: '{{baseUrl}}/api/admin/companies/{{appCompanyId}}/transfer-ownership'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "newOwnerId": "{{lifeRecruiterId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('new owner', () => pm.expect(pm.response.json().ownerId).to.eql(pm.collectionVariables.get('lifeRecruiterId')));
+    language: text/javascript
+order: 5200

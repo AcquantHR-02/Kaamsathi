@@ -13,6 +13,7 @@ body:
   type: json
   content: |-
     {
+      "fullName": "Test User",
       "token": "not-a-real-token",
       "password": "secret123",
       "consent": true

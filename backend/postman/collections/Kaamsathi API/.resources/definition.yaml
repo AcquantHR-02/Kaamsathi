@@ -254,9 +254,33 @@ variables:
   - key: paymentId3
     value: ''
     description: 'Filled by payment/"Pay - renewal (201)"'
+  - key: todayIst
+    value: ''
+    description: 'Today as an IST date (yyyy-MM-dd); set by the date-filter requests (admin/, payment/)'
+  - key: searchTxn
+    value: ''
+    description: 'Filled by payment/"Admin payments - renewal, reviewer, period (200)" (transaction ID to search)'
   - key: notificationId
     value: ''
     description: 'Filled by notification/"Bell - seeker sees stage updates (200)"'
   - key: unreadBefore
     value: ''
     description: 'Filled by notification/"Bell - unread count (200)"'
+  - key: lifeRecruiterEmail
+    value: ''
+    description: 'Set by company-lifecycle/"Setup - invite recruiter" (pre-request)'
+  - key: lifeInviteToken
+    value: ''
+    description: 'Filled by company-lifecycle/"Setup - invite recruiter" (dev header)'
+  - key: lifeRecruiterId
+    value: ''
+    description: 'Filled by company-lifecycle/"Setup - accept invite"'
+  - key: lifeJobId
+    value: ''
+    description: 'Filled by company-lifecycle/"Setup - find a live job"'
+  - key: lifeOwnerToken
+    value: ''
+    description: 'Filled by company-lifecycle/"Setup - login new owner"'
+  - key: lifeCompanyName
+    value: ''
+    description: 'Filled by company-lifecycle/"Admin company detail (200)"'

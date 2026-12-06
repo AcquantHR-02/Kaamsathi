@@ -17,7 +17,7 @@ public record DashboardResponse(
                         long newThisWeek) {             // accounts made in the last 7 days
     }
 
-    public record Companies(long pending, long verified, long rejected) {
+    public record Companies(long pending, long verified, long rejected, long suspended, long closed) {
     }
 
     public record Jobs(long live, long expiringThisWeek) {   // ACTIVE, 60 days end in the next 7 days

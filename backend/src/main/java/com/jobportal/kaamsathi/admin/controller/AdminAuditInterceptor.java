@@ -3,6 +3,7 @@ package com.jobportal.kaamsathi.admin.controller;
 import java.lang.reflect.RecordComponent;
 import com.jobportal.kaamsathi.admin.service.AuditTargetLabels;
 import com.jobportal.kaamsathi.admin.service.AuditActions;
+import com.jobportal.kaamsathi.admin.service.AuditDetails;
 import com.jobportal.kaamsathi.admin.service.AuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -35,6 +36,8 @@ import java.util.regex.Pattern;
  * targetLabel is the target's name at that moment. For DELETE it is read BEFORE the action (preHandle),
  * because afterwards the row is gone; for everything else AFTER (a rename shows the new name).
  * Create endpoints have no id in the path → the new id is taken from the reply (AuditResponseCapture).
+ * DETAILS (V29): the target is read before (preHandle) and after the action; AuditDetails compares a fixed list
+ * of safe fields ("PENDING → VERIFIED", "Reason: …", "Job slots 8 → 10").
  */
 @Component
 public class AdminAuditInterceptor implements HandlerInterceptor {
@@ -45,30 +48,40 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     private static final String LABEL_BEFORE = AdminAuditInterceptor.class.getName() + ".labelBefore";
+    private static final String STATE_BEFORE = AdminAuditInterceptor.class.getName() + ".stateBefore";
 
     private final AuditService auditService;
     private final AuditTargetLabels labels;
+    private final AuditDetails details;
 
-    public AdminAuditInterceptor(AuditService auditService, AuditTargetLabels labels) {
+    public AdminAuditInterceptor(AuditService auditService, AuditTargetLabels labels, AuditDetails details) {
         this.auditService = auditService;
         this.labels = labels;
+        this.details = details;
     }
 
-    // DELETE only: remember the name while the row still exists
+    // before the action: the target's state (for "PENDING → VERIFIED"); DELETE also its name (row gone after)
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         try {
-            if ("DELETE".equals(request.getMethod()) && handler instanceof HandlerMethod hm && isAdminOnly(hm)) {
+            if (!READS.contains(request.getMethod()) && handler instanceof HandlerMethod hm && isAdminOnly(hm)) {
                 String path = request.getRequestURI();
                 AuditActions.find(request.getMethod(), path).ifPresent(a -> {
-                    String label = labels.labelOf(a.targetType(), firstId(path));
-                    if (label != null) {
-                        request.setAttribute(LABEL_BEFORE, label);
+                    UUID id = firstId(path);
+                    Object before = details.snapshot(a.targetType(), id);
+                    if (before != null) {
+                        request.setAttribute(STATE_BEFORE, before);
+                    }
+                    if ("DELETE".equals(request.getMethod())) {
+                        String label = labels.labelOf(a.targetType(), id);
+                        if (label != null) {
+                            request.setAttribute(LABEL_BEFORE, label);
+                        }
                     }
                 });
             }
         } catch (RuntimeException e) {
-            log.warn("Audit label lookup failed", e);       // never blocks the admin's action
+            log.warn("Audit lookup before the action failed", e);   // never blocks the admin's action
         }
         return true;
     }
@@ -97,8 +110,13 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             if (label == null && action != null) {
                 label = safeLabel(action.targetType(), targetId);
             }
+            String summary = null;
+            if (action != null && !"DELETE".equals(method)) {
+                summary = safeDetails(action.targetType(), request.getAttribute(STATE_BEFORE), targetId);
+            }
             auditService.record(UUID.fromString(jwt.getSubject()), method, path, targetId, status,
-                    action == null ? null : action.action(), action == null ? null : action.targetType(), label);
+                    action == null ? null : action.action(), action == null ? null : action.targetType(), label,
+                    summary);
         } catch (RuntimeException e) {
             log.error("Audit log write failed", e);        // the admin action itself already succeeded
         }
@@ -113,6 +131,16 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
 
     private static boolean mentionsAdmin(PreAuthorize p) {
         return p != null && p.value().contains("'ADMIN'");
+    }
+
+    // after the action (its transaction is committed): read the target again and compare
+    private String safeDetails(String targetType, Object before, UUID id) {
+        try {
+            return details.describe(targetType, before, details.snapshot(targetType, id));
+        } catch (RuntimeException e) {
+            log.warn("Audit details failed", e);
+            return null;
+        }
     }
 
     private String safeLabel(String targetType, UUID id) {

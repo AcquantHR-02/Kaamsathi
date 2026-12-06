@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Any logged-in user changes their display name (trimmed).
+  
+  Expected: 200 {"fullName":"Priya Sharma",...}
+url: '{{baseUrl}}/api/auth/me'
+method: PUT
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{accessToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "  Priya Sharma  "
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('name changed + trimmed', () => pm.expect(pm.response.json().fullName).to.eql('Priya Sharma'));
+    language: text/javascript
+order: 11500

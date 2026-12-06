@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  The rejoined recruiter is back in the team list.
+
+  Expected: 200 [{"id":"{{recruiterId}}","role":"RECRUITER",...}]
+url: '{{baseUrl}}/api/companies/me/recruiters'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{ownerAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('recruiter back', () => {
+          pm.expect(pm.response.json().map(u => u.id)).to.include(pm.collectionVariables.get('recruiterId'));
+      });
+    language: text/javascript
+order: 14996

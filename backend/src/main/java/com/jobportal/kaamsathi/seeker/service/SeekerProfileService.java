@@ -1,5 +1,6 @@
 package com.jobportal.kaamsathi.seeker.service;
 
+import com.jobportal.kaamsathi.auth.service.UserService;
 import com.jobportal.kaamsathi.common.dto.NamedRef;
 import com.jobportal.kaamsathi.common.exception.ApiException;
 import com.jobportal.kaamsathi.common.exception.ErrorCode;
@@ -43,14 +44,17 @@ public class SeekerProfileService {
     private final CityService cityService;            // masterdata: SERVICES only
     private final SkillService skillService;
     private final FileService fileService;            // file module: SERVICE only
+    private final UserService userService;            // auth module: keeps the account name = profile name
     private final Clock clock;
 
     public SeekerProfileService(SeekerProfileRepository profileRepository, CityService cityService,
-                                SkillService skillService, FileService fileService, Clock clock) {
+                                SkillService skillService, FileService fileService, UserService userService,
+                                Clock clock) {
         this.profileRepository = profileRepository;
         this.cityService = cityService;
         this.skillService = skillService;
         this.fileService = fileService;
+        this.userService = userService;
         this.clock = clock;
     }
 
@@ -71,6 +75,7 @@ public class SeekerProfileService {
         SeekerProfile profile = profileRepository.findById(userId)
                 .orElseGet(() -> new SeekerProfile(userId, now));
 
+        userService.rename(userId, r.fullName());       // the account shows the same name everywhere
         profile.update(
                 r.fullName().trim(),
                 r.phone(),

@@ -23,6 +23,8 @@
 
         <!-- Spring Boot version, kept in one place -->
         <spring-boot.version>4.0.9</spring-boot.version>
+        <!-- Not in the Boot BOM, so its version lives here -->
+        <bucket4j.version>8.19.0</bucket4j.version>
     </properties>
 
     <dependencyManagement>
@@ -35,6 +37,11 @@
                 <version>${spring-boot.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.bucket4j</groupId>
+                <artifactId>bucket4j_jdk17-core</artifactId>
+                <version>${bucket4j.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -87,6 +94,17 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Rate limiting: Bucket4j = token-bucket counters (login / apply / search),
+             Caffeine = in-memory map that forgets idle buckets (no Redis needed for one app) -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
         </dependency>
     </dependencies>
 

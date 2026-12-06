@@ -1,0 +1,29 @@
+$kind: http-request
+description: |-
+  The removed recruiter ({{recruiterEmail}}) has no company now → can be invited again.
+  Saves {{inviteToken}}.
+
+  Expected: 201 {"email":"{{recruiterEmail}}","companyId":"{{companyId}}","status":"PENDING",...}
+url: '{{baseUrl}}/api/auth/invites'
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{ownerAccessToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{recruiterEmail}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('inviteToken', pm.response.headers.get('X-Dev-Invite-Token'));
+    language: text/javascript
+order: 14992

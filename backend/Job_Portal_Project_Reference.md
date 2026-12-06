@@ -13,7 +13,7 @@ Job portal for India, built by one developer. One Spring Boot application (modul
 | Database | MySQL 8, ONE database `kaamsathi_db`, Flyway migrations |
 | Auth | `auth` module inside the app: Spring Security + JWT (no Keycloak) |
 | Events | Spring application events inside the app (no message broker) |
-| Cache / rate limit | Added later (in-app first; Redis only if really needed) |
+| Rate limit | In-app (Bucket4j, in memory): login, apply, search, signup, forgot-password, resend-otp. Redis only if several app instances |
 | Files | MinIO, S3-compatible (added later) |
 
 **Why a monolith:** one app to run, debug and deploy. Each module keeps clean borders, so it could be split into services later if ever needed.
@@ -66,19 +66,20 @@ Plan names, prices and limits are not fixed yet. The admin sets them in the Plan
 
 Admin actions live in the module that owns the data. For example, company verification is in `company` and payment approval is in `payment`.
 
-**Cross-cutting:** global error handler, Flyway, Actuator health, structured logs, CORS, DPDP consent and account deletion. Later: rate limiting, Prometheus, Grafana, OpenTelemetry, data export, retention cleanup.
+**Cross-cutting:** global error handler, Flyway, Actuator health, structured logs, CORS, rate limiting, DPDP consent and account deletion. Later: Prometheus, Grafana, OpenTelemetry, data export, retention cleanup.
 
 ### Module details
 
 **Security (whole app)**
 - One `SecurityConfig`: public endpoints (signup, login, refresh, logout) are open; everything else needs a valid JWT.
 - The JWT is checked once, by Spring Security, inside the app. Role rules use `@PreAuthorize`.
-- CORS for the Next.js frontend. Rate limits on login, apply and search (later).
+- CORS for the Next.js frontend. Rate limits on login (10/min per IP), apply (30/hour per user), search (60/min per IP), signup (10/hour per IP, seeker + company together), forgot-password and resend-otp (5 per 15 min per IP each): token bucket in memory (Bucket4j), 429 `RATE_LIMITED` + `Retry-After`; rules in `application.yml`.
 
 **company**
 - Company registration: name, logo, GSTIN, website, industry, size, location. Logo: `PUT/DELETE /api/companies/me/logo` (owner, image ≤ 2 MB), `GET /api/companies/{id}/logo` (public).
-- Public company page: `GET /api/companies/{id}` (no login, VERIFIED only): profile, logo, response score, live job count.
+- Public company page: `GET /api/companies/{id}` (no login, VERIFIED only): profile, logo, response score, live job count. Public list `GET /api/companies?q=&industryId=` (most live jobs first); `GET /api/jobs?companyId=` = its jobs.
 - Verification: `PENDING → VERIFIED / REJECTED` (with reason), reviewed by the admin. Only verified companies can post jobs.
+- A company is never deleted. `SUSPENDED` (any admin, undoable, with reason): jobs hidden (not closed), team read-only (writes → 409 COMPANY_SUSPENDED), plan kept. `CLOSED` (owner with password, or main admin with reason; final): live jobs closed (waiting applications closed politely), recruiters removed, plan cancelled, waiting payment rejected; the owner may then delete their account (company row stays, owner_id NULL). Admin can also transfer ownership to an ACTIVE recruiter of the company.
 - Team: owner invites recruiters (invite token issued by the `auth` module), removes them, transfers ownership. Recruiter seat limit comes from the company's plan (free = 1).
 
 **seeker**
@@ -93,6 +94,7 @@ Admin actions live in the module that owns the data. For example, company verifi
 
 **job: search and saved jobs**
 - Filter by keyword, location, skills, experience, salary and work mode using MySQL FULLTEXT search.
+- Home page: `GET /api/jobs/stats` (live jobs, verified companies, posted this week, % answered) and `GET /api/jobs/facets` (live-job counts per category / city / work mode / job type, same filters as search); public, cached 5 min.
 - Seekers can save jobs.
 
 **masterdata**
@@ -117,16 +119,16 @@ Admin actions live in the module that owns the data. For example, company verifi
 
 **file**
 - Upload and download for resumes (PDF / DOCX), logos and payment screenshots (images), with type and size checks.
-- Access control: a resume is downloadable only by its seeker, recruiters of companies they applied to, and admins. Downloads use short-lived signed URLs.
+- Access control: a resume is downloadable only by its seeker, recruiters of companies they applied to, and admins. Today files are on local disk and streamed by JWT-protected endpoints; short-lived signed URLs come with MinIO (later).
 
 **notification**
 - Listens to the events in section 6 and sends emails from templates.
 - In-app notifications with read / unread state.
 
 **admin**
-- Dashboard: users, companies, active jobs, applications, approved payments.
+- Dashboard: users, companies, active jobs, applications, approved payments. Trends: `GET /api/admin/dashboard/trends?days=7|30|90` = per IST day signups by role, applications, jobs posted, payments approved + revenue (zero-filled).
 - Moderation: block jobs, suspend users or companies.
-- Audit log of every admin action (who, what, when): `action` (e.g. COMPANY_VERIFIED), `targetType`, `targetLabel` (name snapshot) — V24.
+- Audit log of every admin action (who, what, when): `action` (e.g. COMPANY_VERIFIED), `targetType`, `targetLabel` (name snapshot) — V24; `details` ("PENDING → VERIFIED · Reason: …", from a fixed safe field list, never request bodies) — V29. Admin lists filter by IST date range (`from`/`to`) and more (plan, company, city, category, work mode, job type).
 
 **Privacy (India DPDP Act)**
 - Consent checkbox at signup, account deletion, and limited retention of old applications.
@@ -140,10 +142,10 @@ Admin actions live in the module that owns the data. For example, company verifi
 - `recruiter_invites`: email, company_id, invited_by, hashed token, expiry, status
 
 **Endpoints** (all under `/api`)
-- `POST /api/auth/signup/seeker`, `POST /api/auth/signup/company`
+- `POST /api/auth/signup/seeker`, `POST /api/auth/signup/company` (`fullName`, email, password, consent). Every account has a display name (`users.full_name`): asked at signup, invite accept and admin create; `PUT /api/auth/me {fullName}` changes it; a seeker's profile save keeps it in sync.
 - `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`
 - `POST /api/auth/verify-email` `{email, otp}`, `POST /api/auth/resend-otp`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`
-- `POST /api/auth/invites` (owner), `GET /api/auth/invites/{token}` (public preview: email, company, inviter email), `POST /api/auth/invites/accept` (recruiter)
+- `POST /api/auth/invites` (owner), `GET /api/auth/invites/{token}` (public preview: email, company, inviter email, `existingAccount`), `POST /api/auth/invites/accept` (recruiter: new account → `fullName` + new password; `existingAccount` → current password only)
 - `GET /api/auth/reset-password/{token}` (public preview: masked email)
 - `GET /api/auth/me`, `DELETE /api/auth/me` (delete own account, password asked again)
 - Admin "Users" screen: `GET /api/admin/users?q=&role=&status=&page=` (any admin), `POST /api/admin/users/{id}/suspend` / `unsuspend` (any admin for non-admins; only the MAIN admin for other admins), `DELETE /api/admin/users/{id}` (MAIN admin only; owner with a company → 409). Nobody can suspend / delete the main admin or themselves. List rows carry `company`, `ownsCompany`, `mainAdmin`; `excludeSelf=true` hides the caller. `GET /api/admin/users/{id}` = detail (security + role-based activity; admin module).
@@ -180,6 +182,7 @@ Admin actions live in the module that owns the data. For example, company verifi
 
 1. Owner invites by email (seat limit checked).
 2. Recruiter opens the link, sets a password, and joins the company with role `RECRUITER`.
+3. One recruiter = one company at a time. A recruiter who was removed (or whose company was closed) keeps the account and can be invited by another company: on the link they type their CURRENT password (no new account). Any other existing account (seeker, owner, admin, recruiter still in a company, suspended) → 409.
 
 **Posting a job**
 
@@ -203,7 +206,7 @@ Admin actions live in the module that owns the data. For example, company verifi
 | Entity | Values |
 | --- | --- |
 | User | `UNVERIFIED` → `ACTIVE`; `SUSPENDED` by admin |
-| Company | `PENDING` → `VERIFIED` / `REJECTED` |
+| Company | `PENDING` → `VERIFIED` / `REJECTED`; `VERIFIED` ⇄ `SUSPENDED` (admin); any → `CLOSED` (final) |
 | Job | `DRAFT` → `ACTIVE` → `CLOSED` / `EXPIRED`; `BLOCKED` by admin |
 | Application | `APPLIED` → `VIEWED` → `SHORTLISTED` → `INTERVIEW` → `OFFERED` → `HIRED` / `REJECTED`; `WITHDRAWN` (seeker); `CLOSED_NO_RESPONSE` (auto, 14 days) |
 | Payment request | `PENDING_APPROVAL` → `APPROVED` / `REJECTED` |
@@ -229,8 +232,11 @@ Events are Spring application events (`ApplicationEventPublisher` + `@Transactio
 | `ApplicationStatusChanged` | application | notification |
 | `ApplicationAutoClosed` | application | notification (polite closure to the seeker) |
 | `ApplicantsWaiting` | application | notification (day-10 reminder to the recruiter) |
-| `PaymentApproved` / `PaymentRejected` | payment | notification |
-| `SubscriptionActivated` / `SubscriptionExpired` | payment | notification |
+| `PaymentApproved` (carries the subscription dates) / `PaymentRejected` | payment | notification |
+| `SubscriptionExpiring` / `SubscriptionExpired` | payment | notification |
+| `JobClosed` / `JobExpired` / `JobBlocked` | job | application (close waiting applications), notification |
+| `CompanySuspended` / `CompanyUnsuspended` / `CompanyClosed` / `CompanyRejected` | company | job, payment, notification (recruiters are removed directly by `CompanyService`) |
+| `ResponseScoresUpdated` | company | job (copies the score for search) |
 
 ## 7. Backend folder structure
 
@@ -286,20 +292,19 @@ Create a folder only when its first file comes.
 
 ### Frontend structure (Phase 6)
 
+Stack and rules: `frontend/CLAUDE.md` (Next.js 16, AntD v6, RTK Query, styled-components; BFF keeps tokens in httpOnly cookies).
+
 ```
-frontend/
-├── app/
-│   ├── (public)/       # home, jobs search + detail, companies/[id]
-│   ├── (auth)/         # login, signup (seeker / company), (register page has the OTP box), reset-password
-│   ├── seeker/         # dashboard, profile, applications, saved-jobs
-│   ├── employer/       # dashboard, jobs (list, new, [id]/edit, [id]/applicants),
-│   │                   # team, company, billing (plans, checkout, history)
-│   └── admin/          # dashboard, companies (verification), payments (approval),
-│                       # plans, users, jobs (moderation), audit-log
-├── components/         # ui/ (buttons, inputs, tables), shared/ (navbar, job card)
-├── lib/                # api/ (one file per module), auth/ (token handling), utils/
-├── types/              # TypeScript types matching backend DTOs
-└── middleware.ts       # role-based route protection
+frontend/src/
+├── app/                # routes only (thin page.tsx → feature component)
+│   ├── api/            # BFF route handlers (login, logout, [...path] proxy to the backend)
+│   ├── (auth)/         # login, register (+ OTP box), forgot/reset-password, accept-invite, session-expired
+│   ├── (public)/       # home, jobs, jobs/[id], companies/[id]
+│   └── (protected)/    # seeker/…, employer/…, admin/… (layout = guard + shell)
+├── components/         # shared: layout/, ui/
+├── features/<module>/  # api/ components/ hooks/ styles/ types/ utils/ index.ts
+├── config/  lib/ (lib/server/ = server-only)  store/  styles/  types/
+└── proxy.ts            # optimistic role guard (no session logic)
 ```
 
 ## 8. Conventions (must follow)
@@ -338,4 +343,5 @@ Work on one phase at a time. Do not start a phase until the previous one meets i
 2026-11-19: recruiter pipeline done → **Phase 3 done**: applicants list (`GET /api/jobs/{jobId}/applications`), open = `VIEWED` (`GET /api/company/applications/{id}`, frozen resume download), stage moves with status history + `first_response_at` (`POST …/{id}/status`), private notes + one shared 1–5 rating (`…/notes`, `…/rating`). Next: Phase 4 (plans + fake payment).
 2026-11-21: **Phase 4 done** (`payment` module): plans (`GET /api/plans`, admin `/api/admin/plans`), fake payment with optional screenshot (`POST /api/payments`, `GET /api/payments/mine`), admin queue (`GET /api/admin/payments/pending`, `POST …/{id}/approve|reject`), subscriptions (limits copied from the plan; renewal starts when the current period ends), limits (plan: live jobs < job slots, recruiters + open invites < seats; free: 5 posts lifetime, 1 recruiter; 3-day grace), `GET /api/companies/me/subscription`. Next: Phase 5.
 2026-11-21: **Phase 5 done**: `notification` module (bell: `GET /api/notifications`, unread-count, read, read-all; emails through an `EmailSender` interface, console for now), events after commit for every flow in §6 (+ `JobBlocked`, `JobClosed`, `ResponseScoresUpdated`), hourly schedulers (job 60-day expiry + 3-day reminder, day-10 applicant reminder, day-14 `CLOSED_NO_RESPONSE`, job closed/expired closes waiting applications, plan status sync + 3-day reminder), daily employer response score (on companies, copied to jobs for a gentle search boost, badge on every job card), admin job moderation (`/api/admin/jobs` block/unblock), audit log of every successful admin write (`GET /api/admin/audit-log`), `GET /api/admin/dashboard`. Next: Phase 6 (frontend).
-Current status and next steps: `backend/CLAUDE.md` → Progress / Next.
+2026-11-22: companies can be `SUSPENDED` / `CLOSED` (V26), extra fields for the admin screens (V27), every account has a `fullName` (V28). **Phase 6 started**: frontend setup, auth screens, app shell, admin master data / plans / users / jobs.
+Current status and next steps: `backend/CLAUDE.md` → Progress / Next (backend), `frontend/CLAUDE.md` → Progress (frontend).

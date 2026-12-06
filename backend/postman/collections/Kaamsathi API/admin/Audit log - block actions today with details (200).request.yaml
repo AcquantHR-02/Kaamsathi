@@ -1,0 +1,30 @@
+$kind: http-request
+description: |-
+  #23: targetType + action (comma list, any case) + from/to. `details` = short safe summary.
+  
+  Expected: 200 page; items JOB_BLOCKED / JOB_UNBLOCKED; the block row says "ACTIVE → BLOCKED · Reason: …" (or from CLOSED)
+url: '{{baseUrl}}/api/admin/audit-log?targetType=JOB&action=JOB_BLOCKED,job_unblocked&from={{todayIst}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('todayIst', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('only the asked actions', () => body.items.forEach(a => pm.expect(['JOB_BLOCKED', 'JOB_UNBLOCKED']).to.include(a.action)));
+      const block = body.items.find(a => a.action === 'JOB_BLOCKED');
+      pm.test('block row has details with the status change + reason', () => {
+          pm.expect(block).to.be.an('object');
+          pm.expect(block.details).to.include('→ BLOCKED');
+          pm.expect(block.details).to.include('Reason:');
+      });
+    language: text/javascript
+order: 16700

@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Final state.
+  
+  Expected: 409 COMPANY_CLOSED
+url: '{{baseUrl}}/api/admin/companies/{{appCompanyId}}/close'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Again"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+      pm.test('code COMPANY_CLOSED', () => pm.expect(pm.response.json().code).to.eql('COMPANY_CLOSED'));
+    language: text/javascript
+order: 6300

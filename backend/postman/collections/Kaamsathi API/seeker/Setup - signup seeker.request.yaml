@@ -14,6 +14,7 @@ body:
   type: json
   content: |-
     {
+      "fullName": "Test User",
       "email": "{{seekerEmail2}}",
       "password": "secret123",
       "consent": true

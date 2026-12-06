@@ -11,6 +11,9 @@ import jakarta.validation.constraints.Size;
  * The rules below are checked before the service runs (@Valid in the controller).
  */
 public record SignupRequest(
+        @NotBlank(message = "fullName is required")
+        @Size(max = 100, message = "fullName must be at most 100 characters")
+        String fullName,
 
         @NotBlank(message = "email is required")
         @Email(message = "email is not valid")

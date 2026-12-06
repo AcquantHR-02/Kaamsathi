@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Owner gets a COMPANY_SUSPENDED message.
+  
+  Expected: 200 items include type COMPANY_SUSPENDED
+url: '{{baseUrl}}/api/notifications?size=50'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{appOwnerToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('COMPANY_SUSPENDED message', () => pm.expect(pm.response.json().items.map(n => n.type)).to.include('COMPANY_SUSPENDED'));
+    language: text/javascript
+order: 3900

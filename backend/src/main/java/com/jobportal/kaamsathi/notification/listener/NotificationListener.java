@@ -1,5 +1,8 @@
 package com.jobportal.kaamsathi.notification.listener;
 
+import com.jobportal.kaamsathi.company.event.CompanyUnsuspended;
+import com.jobportal.kaamsathi.company.event.CompanySuspended;
+import com.jobportal.kaamsathi.company.event.CompanyClosed;
 import com.jobportal.kaamsathi.application.entity.ApplicationStatus;
 import com.jobportal.kaamsathi.application.event.ApplicantsWaiting;
 import com.jobportal.kaamsathi.application.event.ApplicationAutoClosed;
@@ -66,6 +69,33 @@ public class NotificationListener {
         safely("CompanyRejected", () -> notifications.notify(userService.companyOwnerIds(e.companyId()),
                 NotificationType.COMPANY_REJECTED, "Company verification rejected",
                 e.companyName() + " was not verified: " + e.reason() + ". Please fix the details and submit again.",
+                "/employer/company"));
+    }
+
+    @TransactionalEventListener
+    public void on(CompanySuspended e) {
+        safely("CompanySuspended", () -> notifications.notify(userService.companyOwnerIds(e.companyId()),
+                NotificationType.COMPANY_SUSPENDED, "Your company is suspended",
+                e.companyName() + " is suspended: " + e.reason()
+                        + ". Your jobs are hidden for now. Please contact support.",
+                "/employer/company"));
+    }
+
+    @TransactionalEventListener
+    public void on(CompanyUnsuspended e) {
+        safely("CompanyUnsuspended", () -> notifications.notify(userService.companyOwnerIds(e.companyId()),
+                NotificationType.COMPANY_UNSUSPENDED, "Your company is active again",
+                e.companyName() + " is active again. Your jobs are visible and your team can work as usual.",
+                "/employer/company"));
+    }
+
+    // members were read BEFORE the recruiters left the team, so everyone gets it
+    @TransactionalEventListener
+    public void on(CompanyClosed e) {
+        String why = e.byAdmin() ? " was closed by Kaamsathi: " + e.reason() + "." : " was closed by its owner.";
+        safely("CompanyClosed", () -> notifications.notify(e.memberIds(),
+                NotificationType.COMPANY_CLOSED, "Company closed",
+                e.companyName() + why + " Its jobs are closed and the team has been removed.",
                 "/employer/company"));
     }
 

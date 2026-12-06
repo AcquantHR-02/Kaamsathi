@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  #26: GET /api/jobs?companyId= → that company's live jobs. Card company = {id, name, logoFileId}.
+  
+  Expected: 200; every card's company.id = jobCompanyId; logoFileId key present (null = no logo)
+url: '{{baseUrl}}/api/jobs?companyId={{jobCompanyId}}'
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('only that company, logoFileId key on company', () => body.items.forEach(j => {
+          pm.expect(j.company.id).to.eql(pm.collectionVariables.get('jobCompanyId'));
+          pm.expect(j.company).to.have.property('logoFileId');
+      }));
+    language: text/javascript
+order: 33000

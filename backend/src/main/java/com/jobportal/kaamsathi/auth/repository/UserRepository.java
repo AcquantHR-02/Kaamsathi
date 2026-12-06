@@ -53,10 +53,24 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             SELECT u FROM User u
             WHERE (:role IS NULL OR u.role = :role)
               AND (:status IS NULL OR u.status = :status)
-              AND (:q IS NULL OR u.email LIKE CONCAT('%', :q, '%'))
+              AND (:q IS NULL OR u.email LIKE CONCAT('%', :q, '%') OR u.fullName LIKE CONCAT('%', :q, '%'))
               AND (:excludeId IS NULL OR u.id <> :excludeId)
+              AND (:start IS NULL OR u.createdAt >= :start)
+              AND (:end IS NULL OR u.createdAt < :end)
             ORDER BY u.createdAt DESC
             """)
     Page<User> search(@Param("role") Role role, @Param("status") UserStatus status,
-                      @Param("q") String q, @Param("excludeId") UUID excludeId, Pageable pageable);
+                      @Param("q") String q, @Param("excludeId") UUID excludeId,
+                      @Param("start") Instant start, @Param("end") Instant end, Pageable pageable);
+
+    // admin dashboard trends: non-admin accounts created per day and role, day in the given offset, [from, to).
+    // Suspended accounts count (they still exist); hard-deleted ones are gone and can't.
+    @Query(value = """
+            SELECT DATE_FORMAT(CONVERT_TZ(created_at, '+00:00', :offset), '%Y-%m-%d') AS day, role,
+                   COUNT(*) AS total
+            FROM users
+            WHERE created_at >= :from AND created_at < :to AND role <> 'ADMIN'
+            GROUP BY day, role""", nativeQuery = true)
+    List<DailySignupCount> countSignupsPerDay(@Param("from") Instant from, @Param("to") Instant to,
+                                              @Param("offset") String offset);
 }

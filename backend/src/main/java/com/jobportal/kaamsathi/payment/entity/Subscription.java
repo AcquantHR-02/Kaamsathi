@@ -110,4 +110,10 @@ public class Subscription {
     public Instant getExpiryRemindedAt() { return expiryRemindedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    // company closed → plan stops now (never comes back)
+    public void cancel(Instant now) {
+        status = SubscriptionStatus.CANCELLED;
+        updatedAt = now;
+    }
 }
