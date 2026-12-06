@@ -26,13 +26,16 @@ import {
 } from "lucide-react";
 import { Cap, Card, Small } from "@/components/ui/PublicParts";
 import { useMasterItemsQuery } from "@/features/masterdata";
+import { formatCount } from "@/lib/format";
 import { fadeRise, stagger } from "@/styles/motion";
+import type { JobFacets } from "../../types/job.types";
 import { searchHref, type SearchState } from "../../utils/searchUrl";
-import { Grid, H2, H3, IconTile, Section, SectionHead, reveal } from "./homeParts";
+import { Grid, H2, H3, IconTile, Section, SectionHead, linkCard, reveal, TileCount } from "./homeParts";
 import { p } from "@/styles/scale";
 
-// "Browse by category" (admin-managed list) + "Work your way" quick filters — the shortcuts job portals put
-// right under the search. Counts per category need a backend facet (BACKEND_REQUESTS #27).
+// "Browse by category" + "Work your way" quick filters — the shortcuts job portals put right under the search.
+// With facets (GET /jobs/facets): only categories that have live jobs, biggest first, with counts. Without
+// (loading failed): the admin-managed category list, no counts.
 
 const MAX_CATEGORIES = 12;
 
@@ -53,18 +56,63 @@ const ICONS: [RegExp, LucideIcon][] = [
 ];
 const iconFor = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] ?? Briefcase;
 
-const WAYS: { icon: LucideIcon; title: string; text: string; query: Partial<SearchState> }[] = [
-  { icon: HomeIcon, title: "Remote", text: "Work from anywhere in India", query: { workMode: "REMOTE" } },
+type Way = {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  query: Partial<SearchState>;
+  /** Live-job count from the facets, where the backend counts this filter. */
+  count?: (f: JobFacets) => number | undefined;
+};
+
+const WAYS: Way[] = [
+  {
+    icon: HomeIcon,
+    title: "Remote",
+    text: "Work from anywhere in India",
+    query: { workMode: "REMOTE" },
+    count: (f) => f.workModes.REMOTE,
+  },
   { icon: Sprout, title: "Fresher-friendly", text: "Roles open to 0 years", query: { experience: 0 } },
-  { icon: GraduationCap, title: "Internships", text: "Learn on the job", query: { jobType: "INTERNSHIP" } },
-  { icon: Timer, title: "Part-time", text: "Fit work around life", query: { jobType: "PART_TIME" } },
-  { icon: FileSignature, title: "Contract", text: "Project-based roles", query: { jobType: "CONTRACT" } },
+  {
+    icon: GraduationCap,
+    title: "Internships",
+    text: "Learn on the job",
+    query: { jobType: "INTERNSHIP" },
+    count: (f) => f.jobTypes.INTERNSHIP,
+  },
+  {
+    icon: Timer,
+    title: "Part-time",
+    text: "Fit work around life",
+    query: { jobType: "PART_TIME" },
+    count: (f) => f.jobTypes.PART_TIME,
+  },
+  {
+    icon: FileSignature,
+    title: "Contract",
+    text: "Project-based roles",
+    query: { jobType: "CONTRACT" },
+    count: (f) => f.jobTypes.CONTRACT,
+  },
   { icon: IndianRupee, title: "₹10 LPA and above", text: "Higher-paying roles", query: { salaryLpa: 10 } },
 ];
 
-export default function HomeBrowse() {
-  const { data: categories, isLoading } = useMasterItemsQuery({ kind: "categories" });
-  const shown = (categories ?? []).slice(0, MAX_CATEGORIES);
+const jobsLabel = (n: number) => `${formatCount(n)} ${n === 1 ? "job" : "jobs"}`;
+
+type HomeBrowseProps = {
+  facets?: JobFacets;
+  /** Facets still loading: wait before falling back to the plain list (no flash of the wrong tiles). */
+  facetsLoading: boolean;
+};
+
+export default function HomeBrowse({ facets, facetsLoading }: HomeBrowseProps) {
+  const fallback = useMasterItemsQuery({ kind: "categories" }, { skip: facetsLoading || !!facets });
+  const isLoading = facetsLoading || fallback.isLoading;
+  const shown: { id: string; name: string; count?: number }[] = (facets?.categories ?? fallback.data ?? []).slice(
+    0,
+    MAX_CATEGORIES,
+  );
 
   return (
     <>
@@ -88,6 +136,7 @@ export default function HomeBrowse() {
                           <Icon size={18} />
                         </IconTile>
                         <span>{c.name}</span>
+                        {c.count !== undefined && <TileCount>{jobsLabel(c.count)}</TileCount>}
                         <ArrowRight size={16} aria-hidden className="go" />
                       </Tile>
                     </motion.div>
@@ -105,61 +154,29 @@ export default function HomeBrowse() {
           </div>
         </SectionHead>
         <Grid $cols={3}>
-          {WAYS.map(({ icon: Icon, title, text, query }) => (
-            <motion.div key={title} variants={fadeRise}>
-              <WayCard href={searchHref(query)}>
-                <IconTile $size={44} aria-hidden>
-                  <Icon size={20} />
-                </IconTile>
-                <div>
-                  <H3 as="span">{title}</H3>
-                  <Small>{text}</Small>
-                </div>
-                <ArrowRight size={18} aria-hidden className="go" />
-              </WayCard>
-            </motion.div>
-          ))}
+          {WAYS.map(({ icon: Icon, title, text, query, count }) => {
+            const n = facets && count?.(facets);
+            return (
+              <motion.div key={title} variants={fadeRise}>
+                <WayCard href={searchHref(query)}>
+                  <IconTile $size={44} aria-hidden>
+                    <Icon size={20} />
+                  </IconTile>
+                  <div>
+                    <H3 as="span">{title}</H3>
+                    <Small>{text}</Small>
+                  </div>
+                  {n !== undefined && <TileCount>{jobsLabel(n)}</TileCount>}
+                  <ArrowRight size={18} aria-hidden className="go" />
+                </WayCard>
+              </motion.div>
+            );
+          })}
         </Grid>
       </Section>
     </>
   );
 }
-
-const linkCard = `
-  display: flex;
-  align-items: center;
-  gap: ${p(12)};
-  height: 100%;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: ${p(14)};
-  transition:
-    border-color var(--motion-fast) var(--motion-ease),
-    transform var(--motion-fast) var(--motion-ease),
-    box-shadow var(--motion-fast) var(--motion-ease);
-
-  .go {
-    margin-left: auto;
-    flex: none;
-    color: var(--faint);
-    opacity: 0;
-    transform: translateX(-4px);
-    transition:
-      opacity var(--motion-fast) var(--motion-ease),
-      transform var(--motion-fast) var(--motion-ease);
-  }
-  &:hover {
-    border-color: var(--line2);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow);
-  }
-  &:hover .go,
-  &:focus-visible .go {
-    opacity: 1;
-    transform: none;
-  }
-`;
 
 const Tile = styled(Link)`
   ${linkCard};
@@ -187,6 +204,7 @@ const WayCard = styled(Link)`
   }
 `;
 
+/* Live-job count before the hover arrow; it takes the free space so the arrow sits right after it. */
 const Placeholder = styled(Card)`
   height: ${p(66)};
   background: var(--neut);

@@ -322,20 +322,29 @@ const ProofImage = styled.div`
   flex-direction: column;
   gap: ${s(6)};
 
+  /* A framed box; the image sits centred inside at its own size (never stretched: a small one stays sharp). */
   .ant-image {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: ${s(120)};
+    padding: ${s(8)};
     border-radius: ${s(12)};
     overflow: hidden;
     border: 1px solid var(--line);
     background: var(--sunken);
   }
 
-  /* Whole receipt visible without scrolling the drawer: tall phone screenshots are capped and contained. */
+  /* Whole receipt visible without scrolling the drawer: big / tall screenshots shrink to fit, never grow. */
   .ant-image-img {
     display: block;
-    width: 100%;
+    width: auto;
+    height: auto;
+    max-width: 100%;
     max-height: ${s(260)};
     object-fit: contain;
+    border-radius: ${s(6)};
   }
 
   small {

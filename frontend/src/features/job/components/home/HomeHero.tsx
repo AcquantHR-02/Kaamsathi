@@ -10,6 +10,7 @@ import { Chip, CompanyLogo, Glass, Small, Tag, Wrap } from "@/components/ui/Publ
 import CountUp from "@/components/ui/CountUp";
 import { useViewportProgress } from "@/lib/useViewportProgress";
 import { enterRise } from "@/styles/motion";
+import type { JobStats } from "../../types/job.types";
 import { searchHref, type SearchState } from "../../utils/searchUrl";
 import JobSearchBar from "../JobSearchBar";
 import { p } from "@/styles/scale";
@@ -33,7 +34,14 @@ const STEPS = [
   { label: "Decision", state: "todo" },
 ] as const;
 
-export default function HomeHero({ liveJobs }: { liveJobs?: number }) {
+type HomeHeroProps = {
+  /** Live facts (GET /jobs/stats); undefined while loading or if it failed. */
+  stats?: JobStats;
+  /** Fallback for the live-jobs fact: the latest-jobs search total. */
+  liveJobs?: number;
+};
+
+export default function HomeHero({ stats, liveJobs }: HomeHeroProps) {
   const router = useRouter();
   const search = (next: Partial<SearchState>) => router.push(searchHref(next));
 
@@ -44,11 +52,16 @@ export default function HomeHero({ liveJobs }: { liveJobs?: number }) {
   const heroProgress = useViewportProgress(heroRef, (rect) => -rect.top / rect.height);
   const previewY = useTransform(heroProgress, [0, 1], [0, reduce ? 0 : -48]);
 
+  const count = (n?: number) => (n === undefined ? "—" : <CountUp value={n} />);
+  const answered = stats?.applicationsAnsweredPercent;
   const facts = [
-    { value: liveJobs === undefined ? "—" : <CountUp value={liveJobs} />, label: "live jobs right now" },
-    { value: "14 days", label: "longest you'll ever wait" },
-    { value: "4 days", label: "reply window we score" },
-    { value: "100%", label: "companies checked by our team" },
+    { value: count(stats?.liveJobs ?? liveJobs), label: "live jobs right now" },
+    { value: count(stats?.verifiedCompanies), label: "verified companies" },
+    { value: count(stats?.jobsPostedThisWeek), label: "new jobs this week" },
+    // Platform reply rate once there is something to count; until then the promise it is measured against.
+    answered === null || answered === undefined
+      ? { value: "14 days", label: "longest you'll ever wait" }
+      : { value: `${answered}%`, label: "applications answered within 4 days" },
   ];
 
   return (

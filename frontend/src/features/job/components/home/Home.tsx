@@ -9,22 +9,25 @@ import ScrollProgress from "@/components/ui/ScrollProgress";
 import { Cap, Card } from "@/components/ui/PublicParts";
 import { ROUTES } from "@/config/constants";
 import { fadeRise, stagger } from "@/styles/motion";
-import { useSearchJobsQuery } from "../../api/jobApi";
+import { useJobFacetsQuery, useJobStatsQuery, useSearchJobsQuery } from "../../api/jobApi";
 import JobCard, { JobCardSkeleton } from "../JobCard";
 import HomeBrowse from "./HomeBrowse";
+import HomeDiscover from "./HomeDiscover";
 import HomeHero from "./HomeHero";
 import HomeInfo from "./HomeInfo";
 import { Grid, H2, Section, SectionHead, reveal } from "./homeParts";
 import { p } from "@/styles/scale";
 
 // Public Home (template 05-job/Main + 13-mobile/MobileHome), extended with the shortcuts job portals put under
-// the search: categories, work types, how it works and FAQ. One search call feeds both the "live jobs" fact
-// (totalItems) and the latest-jobs grid.
+// the search: categories, work types, cities, companies, how it works and FAQ. Real numbers: stats (hero facts)
+// and facets (counts on tiles) — one call each, shared by the sections.
 
 const LATEST = 6;
 
 export default function Home() {
   const latest = useSearchJobsQuery({ page: 0, size: LATEST });
+  const stats = useJobStatsQuery();
+  const facets = useJobFacetsQuery();
 
   return (
     <Page>
@@ -32,8 +35,8 @@ export default function Home() {
       <Glow tone="a" size={520} top={-220} left={-140} />
       <Glow tone="b" size={440} top={80} right={-180} opacity={0.12} />
 
-      <HomeHero liveJobs={latest.data?.totalItems} />
-      <HomeBrowse />
+      <HomeHero stats={stats.data} liveJobs={latest.data?.totalItems} />
+      <HomeBrowse facets={facets.data} facetsLoading={facets.isLoading} />
 
       <Section as={motion.section} {...reveal} variants={stagger(0.05)} aria-labelledby="latest-title">
         <SectionHead>
@@ -68,6 +71,7 @@ export default function Home() {
         )}
       </Section>
 
+      <HomeDiscover facets={facets.data} facetsLoading={facets.isLoading} />
       <HomeInfo />
     </Page>
   );
