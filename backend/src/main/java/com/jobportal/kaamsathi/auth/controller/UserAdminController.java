@@ -6,6 +6,8 @@ import com.jobportal.kaamsathi.auth.entity.UserStatus;
 import com.jobportal.kaamsathi.auth.service.AccountService;
 import com.jobportal.kaamsathi.common.dto.PageResponse;
 import com.jobportal.kaamsathi.common.security.Role;
+import com.jobportal.kaamsathi.common.util.IstDateRange;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -39,16 +42,20 @@ public class UserAdminController {
     /**
      * GET /api/admin/users?q=&role=&status=&excludeSelf=&page=&size= → page of users, newest first.
      * excludeSelf=true leaves the calling admin out (so the totals match the table). Default false.
+     * from / to = joined in that IST date range (yyyy-MM-dd, both inclusive).
      */
     @GetMapping
     public PageResponse<AdminUserSummaryResponse> list(@RequestParam(required = false) String q,
                                            @RequestParam(required = false) Role role,
                                            @RequestParam(required = false) UserStatus status,
                                            @RequestParam(defaultValue = "false") boolean excludeSelf,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                            @AuthenticationPrincipal Jwt jwt,
                                            @RequestParam(required = false) Integer page,
                                            @RequestParam(required = false) Integer size) {
-        return accountService.list(role, status, q, excludeSelf ? callerId(jwt) : null, page, size);
+        return accountService.list(role, status, q, excludeSelf ? callerId(jwt) : null,
+                IstDateRange.of(from, to), page, size);
     }
 
     /** POST /api/admin/users/{id}/suspend → 200 + user (SUSPENDED) */

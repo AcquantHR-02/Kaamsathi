@@ -54,6 +54,7 @@ app:
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:Admin}
   scheduler:
     # job expiry, 14-day auto-close, plan expiry. Spring cron = sec min hour day month weekday → every hour at :00
     cron: "0 0 * * * *"
@@ -70,7 +71,57 @@ app:
     access-token-ttl: 15m
     # How long a refresh token works (then the user must log in again)
     refresh-token-ttl: 7d
+  # Rate limits (common/ratelimit): `limit` calls per `window` per caller, refilled smoothly; over → 429.
+  # key IP = per IP address, USER = per signed-in user. false ONLY for local Postman runs (many logins/second).
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    rules:
+      # stops password guessing across MANY accounts from one place (per-account lockout covers one account)
+      - name: login
+        method: POST
+        path: /api/auth/login
+        limit: 10
+        window: 1m
+        key: IP
+      # stops bots spraying applications
+      - name: apply
+        method: POST
+        path: /api/jobs/{jobId}/apply
+        limit: 30
+        window: 1h
+        key: USER
+      # public search runs a FULLTEXT query: stops scrapers from hammering MySQL
+      - name: search
+        method: GET
+        path: /api/jobs
+        limit: 60
+        window: 1m
+        key: IP
+      # stops bots making fake accounts (seeker + company share one bucket via /**)
+      - name: signup
+        method: POST
+        path: /api/auth/signup/**
+        limit: 10
+        window: 1h
+        key: IP
+      # each call sends an email: stops email spam to strangers + our mail cost
+      - name: forgot-password
+        method: POST
+        path: /api/auth/forgot-password
+        limit: 5
+        window: 15m
+        key: IP
+      # 60 s gap per email exists already; this stops one IP spraying OTPs to MANY emails
+      - name: resend-otp
+        method: POST
+        path: /api/auth/resend-otp
+        limit: 5
+        window: 15m
+        key: IP
 
 server:
   # Port the app listens on (8080 is the default; written to keep it visible)
   port: 8080
+  # Trust X-Forwarded-For only from internal proxies (e.g. the Next.js server on this machine), so
+  # request.getRemoteAddr() is the real visitor IP for rate limits. Direct callers can't fake it.
+  forward-headers-strategy: native

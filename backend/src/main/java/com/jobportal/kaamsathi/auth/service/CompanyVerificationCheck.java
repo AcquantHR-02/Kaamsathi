@@ -11,4 +11,11 @@ public interface CompanyVerificationCheck {
 
     /** true only if the company exists and an admin has VERIFIED it */
     boolean isVerified(UUID companyId);
+
+    /** May this company act right now (post, invite, manage)? PENDING / REJECTED → 409 COMPANY_NOT_VERIFIED,
+     *  SUSPENDED → 409 COMPANY_SUSPENDED (with the reason), CLOSED → 409 COMPANY_CLOSED, unknown → 404. */
+    void requireActive(UUID companyId);
+
+    /** true if the company is CLOSED (its owner may then delete their account) */
+    boolean isClosed(UUID companyId);
 }

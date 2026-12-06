@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  New owner must be a recruiter of this company.
+  
+  Expected: 404 USER_NOT_FOUND
+url: '{{baseUrl}}/api/admin/companies/{{appCompanyId}}/transfer-ownership'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "newOwnerId": "00000000-0000-0000-0000-000000000000"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('404 Not Found', () => pm.response.to.have.status(404));
+      pm.test('code USER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('USER_NOT_FOUND'));
+    language: text/javascript
+order: 5100

@@ -81,10 +81,8 @@ public class InviteService {
         if (owner.getCompanyId() == null) {
             throw new ApiException(ErrorCode.COMPANY_REQUIRED);
         }
-        // a company still PENDING / REJECTED can't build a team yet
-        if (!companyCheck.isVerified(owner.getCompanyId())) {
-            throw new ApiException(ErrorCode.COMPANY_NOT_VERIFIED);
-        }
+        // PENDING / REJECTED → 409 NOT_VERIFIED, SUSPENDED → 409 COMPANY_SUSPENDED, CLOSED → 409 COMPANY_CLOSED
+        companyCheck.requireActive(owner.getCompanyId());
 
         // seats: an open invite holds a seat too (else the owner could send 10 invites on a 1-seat plan)
         Instant now = Instant.now(clock);
@@ -96,9 +94,8 @@ public class InviteService {
         }
 
         String email = rawEmail.trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmail(email)) {
-            throw new ApiException(ErrorCode.EMAIL_ALREADY_EXISTS);
-        }
+        // an existing account may be invited only if it is a free recruiter (left / removed from a company)
+        userRepository.findByEmail(email).ifPresent(InviteService::requireFreeRecruiter);
 
         String token = SecureTokens.newToken();
         RecruiterInvite invite = inviteRepository.save(new RecruiterInvite(
@@ -111,24 +108,41 @@ public class InviteService {
     }
 
     /**
-     * Recruiter opens the link and sets a password → new RECRUITER user in the invite's company.
+     * Recruiter opens the link.
+     * New email → sets fullName + password → new RECRUITER user in the invite's company,
      * ACTIVE at once (the link came by email, so the email is proven).
-     * Unknown / used / expired → 400 INVALID_LINK. Email taken meanwhile → 409.
+     * Existing free recruiter (no company) → types their CURRENT password → that account joins the company.
+     * Unknown / used / expired → 400 INVALID_LINK. Account not free (joined a company, other role,
+     * suspended) → 409. Wrong current password → 401.
      */
     @Transactional
-    public UserResponse accept(String token, String password) {
+    public UserResponse accept(String token, String fullName, String password) {
         Instant now = Instant.now(clock);
         RecruiterInvite invite = inviteRepository.findByTokenHash(SecureTokens.sha256(token))
                 .filter(i -> i.isUsable(now))
                 .orElseThrow(() -> new ApiException(ErrorCode.INVALID_LINK));
 
-        if (userRepository.existsByEmail(invite.getEmail())) {
-            throw new ApiException(ErrorCode.EMAIL_ALREADY_EXISTS);
+        User existing = userRepository.findByEmail(invite.getEmail()).orElse(null);
+        if (existing != null) {
+            requireFreeRecruiter(existing);   // may have joined another company meanwhile
+            if (!passwordEncoder.matches(password, existing.getPasswordHash())) {
+                throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
+            }
+            companyCheck.requireActive(invite.getCompanyId());
+            existing.assignCompany(invite.getCompanyId(), now);   // dirty checking saves it
+            invite.accept(now);
+            return UserResponse.from(existing);
         }
+
+        if (fullName == null || fullName.isBlank()) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "fullName: fullName is required");
+        }
+        companyCheck.requireActive(invite.getCompanyId());   // suspended / closed meanwhile → 409
 
         User recruiter = new User(
                 UUID.randomUUID(),
                 invite.getEmail(),
+                fullName.trim(),
                 passwordEncoder.encode(password),
                 Role.RECRUITER,
                 UserStatus.ACTIVE,
@@ -157,6 +171,20 @@ public class InviteService {
         String companyName = companyNames.namesByIds(List.of(invite.getCompanyId())).get(invite.getCompanyId());
         String invitedBy = invite.getInvitedBy() == null ? null
                 : userRepository.findById(invite.getInvitedBy()).map(User::getEmail).orElse(null);
-        return new InvitePreviewResponse(invite.getEmail(), companyName, invitedBy, invite.getExpiresAt());
+        boolean existingAccount = userRepository.existsByEmail(invite.getEmail());
+        return new InvitePreviewResponse(invite.getEmail(), companyName, invitedBy, invite.getExpiresAt(),
+                existingAccount);
+    }
+
+    /**
+     * One recruiter = one company at a time. An existing account can join a company only when it is
+     * an ACTIVE RECRUITER with no company (removed by an owner, or its company was closed).
+     */
+    private static void requireFreeRecruiter(User user) {
+        if (user.getRole() != Role.RECRUITER || user.getCompanyId() != null
+                || user.getStatus() != UserStatus.ACTIVE) {
+            throw new ApiException(ErrorCode.EMAIL_ALREADY_EXISTS,
+                    "This email belongs to an account that can't join a company");
+        }
     }
 }

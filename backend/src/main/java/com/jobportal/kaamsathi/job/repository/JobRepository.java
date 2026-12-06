@@ -1,7 +1,10 @@
 package com.jobportal.kaamsathi.job.repository;
 
+import com.jobportal.kaamsathi.common.dto.DailyCount;
 import com.jobportal.kaamsathi.job.entity.Job;
 import com.jobportal.kaamsathi.job.entity.JobStatus;
+import com.jobportal.kaamsathi.job.entity.JobType;
+import com.jobportal.kaamsathi.job.entity.WorkMode;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,6 +12,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -52,9 +56,6 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     // ---- admin (Phase 5.5) ----
 
-    // moderation list, newest first; status null = all
-    @Query("SELECT j FROM Job j WHERE (:status IS NULL OR j.status = :status) ORDER BY j.createdAt DESC")
-    Page<Job> findForAdmin(@Param("status") JobStatus status, Pageable pageable);
 
     // dashboard: live jobs right now
     long countByStatusAndExpiresAtAfter(JobStatus status, Instant now);
@@ -77,8 +78,19 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
     // SELECT * FROM jobs WHERE company_id = ? ORDER BY created_at DESC   (company's own list, newest first)
     List<Job> findByCompanyIdOrderByCreatedAtDesc(UUID companyId);
 
+    // public companies list (#26): live jobs per company in one query
+    @Query("""
+            SELECT j.companyId AS companyId, COUNT(j) AS total FROM Job j
+            WHERE j.status = com.jobportal.kaamsathi.job.entity.JobStatus.ACTIVE
+              AND j.expiresAt > :now AND j.companySuspended = FALSE
+            GROUP BY j.companyId""")
+    List<CompanyJobCount> countLivePerCompany(@Param("now") Instant now);
+
     // public job page: only a live job (ACTIVE and not past expiry)
     Optional<Job> findByIdAndStatusAndExpiresAtAfter(UUID id, JobStatus status, Instant now);
+
+    // public job page / save: live AND company not suspended
+    Optional<Job> findByIdAndStatusAndExpiresAtAfterAndCompanySuspendedFalse(UUID id, JobStatus status, Instant now);
 
     /*
      * Public search. NATIVE SQL because JPQL has no MATCH ... AGAINST (MySQL FULLTEXT).
@@ -94,7 +106,9 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             FROM jobs j
             WHERE j.status = 'ACTIVE'
               AND j.expires_at > :now
+              AND j.company_suspended = FALSE
               AND (:q = '' OR MATCH(j.title, j.description) AGAINST (:q IN BOOLEAN MODE))
+              AND (:companyId IS NULL OR j.company_id = :companyId)
               AND (:cityId IS NULL OR j.city_id = :cityId)
               AND (:categoryId IS NULL OR j.category_id = :categoryId)
               AND (:workMode IS NULL OR j.work_mode = :workMode)
@@ -118,6 +132,7 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
                     """,
             countQuery = "SELECT COUNT(*) " + SEARCH_WHERE)
     Page<Job> search(@Param("q") String q,
+                     @Param("companyId") String companyId,
                      @Param("cityId") String cityId,
                      @Param("categoryId") String categoryId,
                      @Param("skillId") String skillId,
@@ -127,4 +142,82 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
                      @Param("salaryMin") Integer salaryMin,
                      @Param("now") Instant now,
                      Pageable pageable);
+
+    // ---- home page / search filters (#27): counts of live jobs for the SAME filters as search ----
+
+    @Query(nativeQuery = true, value = "SELECT j.category_id AS id, COUNT(*) AS total " + SEARCH_WHERE
+            + " GROUP BY j.category_id ORDER BY total DESC")
+    List<FacetCount> facetCategories(@Param("q") String q, @Param("companyId") String companyId,
+                                @Param("cityId") String cityId, @Param("categoryId") String categoryId,
+                                @Param("skillId") String skillId, @Param("workMode") String workMode,
+                                @Param("jobType") String jobType, @Param("experience") Integer experience,
+                                @Param("salaryMin") Integer salaryMin, @Param("now") Instant now);
+
+    @Query(nativeQuery = true, value = "SELECT j.city_id AS id, COUNT(*) AS total " + SEARCH_WHERE
+            + " AND j.city_id IS NOT NULL GROUP BY j.city_id ORDER BY total DESC")
+    List<FacetCount> facetCities(@Param("q") String q, @Param("companyId") String companyId,
+                                @Param("cityId") String cityId, @Param("categoryId") String categoryId,
+                                @Param("skillId") String skillId, @Param("workMode") String workMode,
+                                @Param("jobType") String jobType, @Param("experience") Integer experience,
+                                @Param("salaryMin") Integer salaryMin, @Param("now") Instant now);
+
+    @Query(nativeQuery = true, value = "SELECT j.work_mode AS id, COUNT(*) AS total " + SEARCH_WHERE
+            + " GROUP BY j.work_mode")
+    List<FacetCount> facetWorkModes(@Param("q") String q, @Param("companyId") String companyId,
+                                @Param("cityId") String cityId, @Param("categoryId") String categoryId,
+                                @Param("skillId") String skillId, @Param("workMode") String workMode,
+                                @Param("jobType") String jobType, @Param("experience") Integer experience,
+                                @Param("salaryMin") Integer salaryMin, @Param("now") Instant now);
+
+    @Query(nativeQuery = true, value = "SELECT j.job_type AS id, COUNT(*) AS total " + SEARCH_WHERE
+            + " GROUP BY j.job_type")
+    List<FacetCount> facetJobTypes(@Param("q") String q, @Param("companyId") String companyId,
+                                @Param("cityId") String cityId, @Param("categoryId") String categoryId,
+                                @Param("skillId") String skillId, @Param("workMode") String workMode,
+                                @Param("jobType") String jobType, @Param("experience") Integer experience,
+                                @Param("salaryMin") Integer salaryMin, @Param("now") Instant now);
+
+    // home page facts
+    long countByStatusAndExpiresAtAfterAndCompanySuspendedFalse(JobStatus status, Instant now);
+
+    long countByCreatedAtGreaterThanEqual(Instant since);
+
+    // company suspended / unsuspended → hide / show ALL its jobs (status untouched)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Job j SET j.companySuspended = :suspended WHERE j.companyId = :companyId")
+    int setCompanySuspended(@Param("companyId") UUID companyId, @Param("suspended") boolean suspended);
+
+    // company closed → its ACTIVE jobs get closed one by one (each one closes its waiting applications)
+    List<Job> findByCompanyIdAndStatus(UUID companyId, JobStatus status);
+
+    // admin "Jobs" screen: every filter optional (null = off), newest first.
+    // q = title contains q OR the job belongs to one of nameCompanyIds (companies whose name matched q;
+    // never empty: the service adds a dummy id). Posted in [start, end).
+    @Query("""
+            SELECT j FROM Job j
+            WHERE (:status IS NULL OR j.status = :status)
+              AND (:q IS NULL OR j.title LIKE CONCAT('%', :q, '%') OR j.companyId IN :nameCompanyIds)
+              AND (:companyId IS NULL OR j.companyId = :companyId)
+              AND (:cityId IS NULL OR j.cityId = :cityId)
+              AND (:categoryId IS NULL OR j.categoryId = :categoryId)
+              AND (:workMode IS NULL OR j.workMode = :workMode)
+              AND (:jobType IS NULL OR j.jobType = :jobType)
+              AND (:start IS NULL OR j.createdAt >= :start)
+              AND (:end IS NULL OR j.createdAt < :end)
+            ORDER BY j.createdAt DESC""")
+    Page<Job> searchForAdmin(@Param("status") JobStatus status, @Param("q") String q,
+                             @Param("nameCompanyIds") Collection<UUID> nameCompanyIds,
+                             @Param("companyId") UUID companyId, @Param("cityId") UUID cityId,
+                             @Param("categoryId") UUID categoryId, @Param("workMode") WorkMode workMode,
+                             @Param("jobType") JobType jobType, @Param("start") Instant start,
+                             @Param("end") Instant end, Pageable pageable);
+
+    // admin dashboard trends: jobs created per day, day in the given offset (e.g. '+05:30' = IST), [from, to)
+    @Query(value = """
+            SELECT DATE_FORMAT(CONVERT_TZ(created_at, '+00:00', :offset), '%Y-%m-%d') AS day, COUNT(*) AS total
+            FROM jobs
+            WHERE created_at >= :from AND created_at < :to
+            GROUP BY day""", nativeQuery = true)
+    List<DailyCount> countPerDay(@Param("from") Instant from, @Param("to") Instant to,
+                                 @Param("offset") String offset);
 }

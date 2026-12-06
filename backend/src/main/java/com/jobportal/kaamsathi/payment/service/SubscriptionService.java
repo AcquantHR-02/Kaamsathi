@@ -1,9 +1,11 @@
 package com.jobportal.kaamsathi.payment.service;
 
+import com.jobportal.kaamsathi.payment.dto.CurrentPlanResponse;
 import com.jobportal.kaamsathi.auth.service.RecruiterSeatLimit;
 import com.jobportal.kaamsathi.auth.service.UserService;
 import com.jobportal.kaamsathi.common.exception.ApiException;
 import com.jobportal.kaamsathi.common.exception.ErrorCode;
+import com.jobportal.kaamsathi.company.service.ActivePlanCompanies;
 import com.jobportal.kaamsathi.payment.dto.MySubscriptionResponse;
 import com.jobportal.kaamsathi.payment.dto.PlanLimits;
 import com.jobportal.kaamsathi.payment.dto.SubscriptionResponse;
@@ -13,10 +15,13 @@ import com.jobportal.kaamsathi.payment.repository.SubscriptionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -26,7 +31,7 @@ import java.util.stream.Stream;
  * Other modules ask here (job: slots; auth: seats via RecruiterSeatLimit) instead of reading our tables.
  */
 @Service
-public class SubscriptionService implements RecruiterSeatLimit {
+public class SubscriptionService implements RecruiterSeatLimit, ActivePlanCompanies {
 
     static final Duration GRACE = Duration.ofDays(3);   // plan ended < 3 days ago → still counts
     static final int FREE_RECRUITER_SEATS = 1;
@@ -52,6 +57,13 @@ public class SubscriptionService implements RecruiterSeatLimit {
     public Optional<PlanLimits> currentLimits(UUID companyId) {
         return findCurrentWithGrace(companyId, clock.instant())
                 .map(s -> new PlanLimits(s.getJobSlots(), s.getRecruiterSeats(), s.getEndsAt()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> companyIdsWithActivePlan() {
+        Instant now = clock.instant();
+        return new HashSet<>(subscriptionRepository.findCompanyIdsWithRunningPlan(now, now.minus(GRACE)));
     }
 
     @Override
@@ -89,5 +101,16 @@ public class SubscriptionService implements RecruiterSeatLimit {
         return subscriptionRepository
                 .findFirstByCompanyIdAndStatusNotAndStartsAtLessThanEqualAndEndsAtAfterOrderByEndsAtDesc(
                         companyId, SubscriptionStatus.CANCELLED, now, now.minus(GRACE));
+    }
+
+    /** admin company page: plan running now (grace too), or empty = free tier */
+    @Transactional(readOnly = true)
+    public Optional<CurrentPlanResponse> currentPlan(UUID companyId) {
+        Instant now = clock.instant();
+        return findCurrentWithGrace(companyId, now).map(s -> new CurrentPlanResponse(
+                s.getPlanId(),
+                planService.namesByIds(List.of(s.getPlanId())).get(s.getPlanId()),
+                s.getEndsAt(),
+                !now.isBefore(s.getEndsAt())));
     }
 }

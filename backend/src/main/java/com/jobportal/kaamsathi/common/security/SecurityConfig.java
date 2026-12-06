@@ -44,16 +44,17 @@ public class SecurityConfig {
                         // masterdata dropdowns (signup / search pages work before login).
                         // "*" = ONE path part: /api/masterdata/skills is open, /api/masterdata/skills/all is NOT
                         .requestMatchers(HttpMethod.GET, "/api/masterdata/*").permitAll()
-                        // public job search + job detail. ORDER MATTERS: first match wins,
+                        // public job search, job detail, /api/jobs/stats + /api/jobs/facets (home page). ORDER MATTERS: first match wins,
                         // so /api/jobs/mine + /api/jobs/saved (need login) are caught here before the "*" rule below.
                         .requestMatchers(HttpMethod.GET, "/api/jobs/mine", "/api/jobs/saved").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/*").permitAll()
                         // pricing page (plans) works before login; admin plan URLs are under /api/admin/** (protected)
                         .requestMatchers(HttpMethod.GET, "/api/plans").permitAll()
-                        // public company page + logo. ORDER MATTERS: /me and /pending (need login) are caught first
+                        // public companies list + company page + logo. ORDER MATTERS: /me and /pending (need login) are caught first
                         .requestMatchers(HttpMethod.GET, "/api/companies/me", "/api/companies/me/**",
                                 "/api/companies/pending").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/companies/*", "/api/companies/*/logo").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/companies", "/api/companies/*",
+                                "/api/companies/*/logo").permitAll()
                         // link previews before the user acts: invite page ("X invited you to Y"), reset page (masked email)
                         .requestMatchers(HttpMethod.GET, "/api/auth/invites/*", "/api/auth/reset-password/*").permitAll()
                         .requestMatchers("/actuator/health").permitAll()

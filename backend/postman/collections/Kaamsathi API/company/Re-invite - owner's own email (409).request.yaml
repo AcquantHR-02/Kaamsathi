@@ -1,0 +1,29 @@
+$kind: http-request
+description: |-
+  Only a free RECRUITER (no company) can be invited with an existing account.
+  The owner's own email (role COMPANY_OWNER) → refused.
+
+  Expected: 409 {"code":"EMAIL_ALREADY_EXISTS","message":"This email belongs to an account that can't join a company",...}
+url: '{{baseUrl}}/api/auth/invites'
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{ownerAccessToken}}'
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{companyOwnerEmail}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+      pm.test('EMAIL_ALREADY_EXISTS', () => pm.expect(pm.response.json().code).to.eql('EMAIL_ALREADY_EXISTS'));
+    language: text/javascript
+order: 14991

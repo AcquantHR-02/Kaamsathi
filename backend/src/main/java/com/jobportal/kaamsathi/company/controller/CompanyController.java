@@ -1,5 +1,6 @@
 package com.jobportal.kaamsathi.company.controller;
 
+import com.jobportal.kaamsathi.company.dto.CloseCompanyRequest;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestPart;
 import com.jobportal.kaamsathi.auth.dto.UserResponse;
@@ -86,6 +87,13 @@ public class CompanyController {
                                             @Valid @RequestBody TransferOwnershipRequest request) {
         return companyService.transferOwnership(
                 UUID.fromString(jwt.getSubject()), request.newOwnerId(), request.password());
+    }
+
+    /** POST /api/companies/me/close {"password"} → 200 + company (CLOSED, final). Wrong password → 401. */
+    @PostMapping("/me/close")
+    @PreAuthorize("hasRole('COMPANY_OWNER')")
+    public CompanyResponse close(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CloseCompanyRequest request) {
+        return companyService.closeByOwner(UUID.fromString(jwt.getSubject()), request.password());
     }
 
     /** PUT /api/companies/me/logo — multipart part "file" (jpeg / png / webp ≤ 2 MB) → 200 + company (logoFileId). */

@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Only admins.
+  
+  Expected: 403 ACCESS_DENIED
+url: '{{baseUrl}}/api/admin/companies'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{appOwnerToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('403 Forbidden', () => pm.response.to.have.status(403));
+      pm.test('code ACCESS_DENIED', () => pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED'));
+    language: text/javascript
+order: 2100

@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  days=7 → exactly 7 points, from = to − 6.
+
+  Expected: 200 {"days":7,"points":[...7]}
+url: '{{baseUrl}}/api/admin/dashboard/trends?days=7'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('7 points, one per day', () => {
+          pm.expect(body.points).to.have.lengthOf(7);
+          const dates = body.points.map(p => p.date);
+          for (let i = 1; i < 7; i++) {
+              pm.expect(Date.parse(dates[i]) - Date.parse(dates[i - 1])).to.eql(86400000);
+          }
+      });
+    language: text/javascript
+order: 15600

@@ -1,0 +1,6 @@
+$kind: collection
+description: |-
+  Company suspend / unsuspend (any admin), admin transfer ownership, close (owner with password, or main admin).
+  Runs LAST: it suspends, transfers and finally CLOSES the company of application/ ({{appCompanyId}}).
+  Reuses {{appOwnerToken}}, {{appSeekerToken}}, {{adminAccessToken}}, {{appCategoryId}}, {{appCityId}}, {{appSkillId}}.
+order: 10000

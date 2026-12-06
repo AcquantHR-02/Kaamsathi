@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  #25: workMode + from/to (posted). Also companyId, cityId, categoryId, jobType.
+  
+  Expected: 200 page, every item REMOTE
+url: '{{baseUrl}}/api/admin/jobs?workMode=REMOTE&from={{todayIst}}&to={{todayIst}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('todayIst', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('every job is REMOTE', () => body.items.forEach(j => pm.expect(j.workMode).to.eql('REMOTE')));
+    language: text/javascript
+order: 16500

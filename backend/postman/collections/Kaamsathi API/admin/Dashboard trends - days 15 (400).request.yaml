@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Only 7, 30 or 90 are allowed.
+
+  Expected: 400 {"code":"VALIDATION_FAILED","message":"days: must be 7, 30 or 90",...}
+url: '{{baseUrl}}/api/admin/dashboard/trends?days=15'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+      pm.test('VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));
+    language: text/javascript
+order: 15700

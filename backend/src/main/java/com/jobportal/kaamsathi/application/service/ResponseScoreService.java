@@ -4,6 +4,7 @@ import com.jobportal.kaamsathi.application.repository.ApplicationRepository;
 import com.jobportal.kaamsathi.application.repository.CompanyReplyStats;
 import com.jobportal.kaamsathi.company.dto.ResponseScore;
 import com.jobportal.kaamsathi.company.service.CompanyService;
+import com.jobportal.kaamsathi.job.service.PlatformReplyRate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +20,7 @@ import java.util.UUID;
  * (arrow application → company; company never reads applications).
  */
 @Service
-public class ResponseScoreService {
+public class ResponseScoreService implements PlatformReplyRate {
 
     static final Duration WINDOW = Duration.ofDays(90);
     static final Duration REPLY_WITHIN = Duration.ofDays(4);   // also: younger applications are not judged yet
@@ -46,6 +47,23 @@ public class ResponseScoreService {
                 .toList();
         companyService.saveResponseScores(scores);
         return (int) scores.stream().filter(s -> s.ratePercent() != null).count();
+    }
+
+    /**
+     * Same rule as the employer score, all companies together (home page, #27):
+     * applications from 90 → 4 days ago, withdrawn left out, "answered" = moved or rejected within 4 days.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Integer platformReplyRatePercent() {
+        Instant now = clock.instant();
+        long basis = 0;
+        long replied = 0;
+        for (CompanyReplyStats s : applicationRepository.replyStats(now.minus(WINDOW), now.minus(REPLY_WITHIN))) {
+            basis += s.getBasis();
+            replied += s.getReplied();
+        }
+        return basis == 0 ? null : (int) Math.round(replied * 100.0 / basis);
     }
 
     // basis < 10 → rate null ("New employer"), else rounded percent (8 of 11 → 73%)

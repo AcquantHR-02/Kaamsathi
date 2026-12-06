@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Nothing to lift.
+  
+  Expected: 409 COMPANY_INVALID_STATE
+url: '{{baseUrl}}/api/admin/companies/{{appCompanyId}}/unsuspend'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+      pm.test('code COMPANY_INVALID_STATE', () => pm.expect(pm.response.json().code).to.eql('COMPANY_INVALID_STATE'));
+    language: text/javascript
+order: 4100

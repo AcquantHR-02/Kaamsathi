@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  from > to.
+  
+  Expected: 400 {"code":"VALIDATION_FAILED","message":"from: must be on or before to"}
+url: '{{baseUrl}}/api/admin/users?from=2026-12-02&to=2026-12-01'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 VALIDATION_FAILED', () => {
+          pm.response.to.have.status(400);
+          pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED');
+          pm.expect(pm.response.json().message).to.include('from: must be on or before to');
+      });
+    language: text/javascript
+order: 16100

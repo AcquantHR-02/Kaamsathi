@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Recruiter joins the company.
+  
+  Expected: 201 RECRUITER [lifeRecruiterId]
+url: '{{baseUrl}}/api/auth/invites/accept'
+method: POST
+auth:
+  type: noauth
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "Test User",
+      "token": "{{lifeInviteToken}}",
+      "password": "secret123",
+      "consent": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('lifeRecruiterId', pm.response.json().id);
+    language: text/javascript
+order: 1100

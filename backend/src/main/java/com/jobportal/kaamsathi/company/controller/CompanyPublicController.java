@@ -17,10 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import com.jobportal.kaamsathi.common.dto.PageResponse;
+import org.springframework.web.bind.annotation.RequestParam;
+
 import java.util.UUID;
 
 /**
- * Public company endpoints (no login; SecurityConfig permits GET /api/companies/* and /api/companies/*\/logo).
+ * Public company endpoints (no login; SecurityConfig permits GET /api/companies, /api/companies/* and /api/companies/*\/logo).
  * "/me" and "/pending" are literal paths in other controllers and win over "{id}".
  */
 @RestController
@@ -33,6 +36,18 @@ public class CompanyPublicController {
     public CompanyPublicController(CompanyProfileService companyProfileService, CompanyService companyService) {
         this.companyProfileService = companyProfileService;
         this.companyService = companyService;
+    }
+
+    /**
+     * GET /api/companies?q=&industryId=&page=&size= → public list of VERIFIED companies (#26),
+     * most live jobs first, then name A–Z. size max 50.
+     */
+    @GetMapping
+    public PageResponse<PublicCompanyResponse> list(@RequestParam(required = false) String q,
+                                                    @RequestParam(required = false) UUID industryId,
+                                                    @RequestParam(required = false) Integer page,
+                                                    @RequestParam(required = false) Integer size) {
+        return companyProfileService.listPublic(q, industryId, page, size);
     }
 
     /** GET /api/companies/{id} → public profile of a VERIFIED company, else 404. */

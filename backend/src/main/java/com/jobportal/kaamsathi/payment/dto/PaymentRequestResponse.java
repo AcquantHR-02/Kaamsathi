@@ -20,13 +20,26 @@ public record PaymentRequestResponse(
         int amountRupees,
         String transactionId,
         UUID screenshotFileId,      // null = no screenshot sent
+        boolean hasScreenshot,      // admin: show the "View screenshot" button
         PaymentStatus status,
         String rejectionReason,     // only when REJECTED
         Instant createdAt,
-        Instant reviewedAt          // null while PENDING_APPROVAL
+        Instant reviewedAt,         // null while PENDING_APPROVAL
+        boolean renewal,            // pending: a paid period still runs (new one queues after it);
+                                    // approved: its period started later because an earlier one was running
+        NamedRef reviewedBy,        // admin who approved / rejected {id, fullName ?? email}; null = pending, system,
+                                    // or the owner's own billing history
+        PaymentPeriod period        // approved: the subscription made from it; pending: what approving NOW would give;
+                                    // rejected → null
 ) {
 
+    /** Base fields only (no renewal / reviewer / period). */
     public static PaymentRequestResponse from(PaymentRequest request, String planName, String companyName) {
+        return from(request, planName, companyName, false, null, null);
+    }
+
+    public static PaymentRequestResponse from(PaymentRequest request, String planName, String companyName,
+                                              boolean renewal, NamedRef reviewedBy, PaymentPeriod period) {
         return new PaymentRequestResponse(
                 request.getId(),
                 request.getCompanyId(),
@@ -35,10 +48,14 @@ public record PaymentRequestResponse(
                 request.getAmountRupees(),
                 request.getTransactionId(),
                 request.getScreenshotFileId(),
+                request.getScreenshotFileId() != null,
                 request.getStatus(),
                 request.getRejectionReason(),
                 request.getCreatedAt(),
-                request.getReviewedAt()
+                request.getReviewedAt(),
+                renewal,
+                reviewedBy,
+                period
         );
     }
 }

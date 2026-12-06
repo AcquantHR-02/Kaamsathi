@@ -1,5 +1,9 @@
 package com.jobportal.kaamsathi.payment.service;
 
+import org.springframework.context.event.EventListener;
+import com.jobportal.kaamsathi.payment.repository.PaymentRequestRepository;
+import com.jobportal.kaamsathi.payment.entity.PaymentStatus;
+import com.jobportal.kaamsathi.company.event.CompanyClosed;
 import com.jobportal.kaamsathi.payment.entity.Subscription;
 import com.jobportal.kaamsathi.payment.entity.SubscriptionStatus;
 import com.jobportal.kaamsathi.payment.event.SubscriptionExpired;
@@ -26,13 +30,16 @@ public class SubscriptionLifecycleService {
     static final Duration REMIND_BEFORE = Duration.ofDays(3);
 
     private final SubscriptionRepository subscriptionRepository;
+    private final PaymentRequestRepository paymentRequestRepository;
     private final PlanService planService;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    public SubscriptionLifecycleService(SubscriptionRepository subscriptionRepository, PlanService planService,
+    public SubscriptionLifecycleService(SubscriptionRepository subscriptionRepository,
+                                        PaymentRequestRepository paymentRequestRepository, PlanService planService,
                                         ApplicationEventPublisher events, Clock clock) {
         this.subscriptionRepository = subscriptionRepository;
+        this.paymentRequestRepository = paymentRequestRepository;
         this.planService = planService;
         this.events = events;
         this.clock = clock;
@@ -82,5 +89,19 @@ public class SubscriptionLifecycleService {
             }
         }
         return count;
+    }
+
+    /**
+     * Company closed (same transaction): the plan stops now (current + future periods CANCELLED) and a payment
+     * still waiting for the admin is rejected "Company closed" (reviewedBy null = system).
+     * No extra messages: the team already gets the "company closed" message.
+     */
+    @EventListener
+    public void on(CompanyClosed e) {
+        Instant now = clock.instant();
+        subscriptionRepository.findByCompanyIdAndStatusNotAndEndsAtAfter(e.companyId(), SubscriptionStatus.CANCELLED, now)
+                .forEach(s -> s.cancel(now));
+        paymentRequestRepository.findByCompanyIdAndStatus(e.companyId(), PaymentStatus.PENDING_APPROVAL)
+                .forEach(p -> p.reject(null, "Company closed", now));
     }
 }

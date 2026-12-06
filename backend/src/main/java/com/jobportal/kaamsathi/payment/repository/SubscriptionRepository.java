@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +30,16 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
     // "my subscription" page: the next period that starts later (early renewal), soonest first
     Optional<Subscription> findFirstByCompanyIdAndStatusNotAndStartsAtAfterOrderByStartsAtAsc(
             UUID companyId, SubscriptionStatus notStatus, Instant now);
+
+    // payment rows: the period made from each approved payment (one query per page)
+    List<Subscription> findByPaymentRequestIdIn(Collection<UUID> paymentRequestIds);
+
+    // admin companies filter plan=ACTIVE|NONE: companies with a period running now (grace: endsAfter = now - 3 days)
+    @Query("""
+            SELECT DISTINCT s.companyId FROM Subscription s
+            WHERE s.status <> com.jobportal.kaamsathi.payment.entity.SubscriptionStatus.CANCELLED
+              AND s.startsAt <= :now AND s.endsAt > :endsAfter""")
+    List<UUID> findCompanyIdsWithRunningPlan(@Param("now") Instant now, @Param("endsAfter") Instant endsAfter);
 
     // ---- scheduler (Phase 5.3): keep the stored status in line with the dates ----
 
@@ -71,4 +82,8 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
     default Optional<Subscription> findLatest(UUID companyId) {
         return findFirstByCompanyIdAndStatusNotOrderByEndsAtDesc(companyId, SubscriptionStatus.CANCELLED);
     }
+
+    // company closed → every period not over yet (current + renewals waiting to start)
+    List<Subscription> findByCompanyIdAndStatusNotAndEndsAtAfter(UUID companyId, SubscriptionStatus notStatus,
+                                                                 Instant now);
 }

@@ -1,5 +1,9 @@
 package com.jobportal.kaamsathi.job.service;
 
+import com.jobportal.kaamsathi.job.event.JobClosed;
+import com.jobportal.kaamsathi.company.event.CompanyUnsuspended;
+import com.jobportal.kaamsathi.company.event.CompanySuspended;
+import com.jobportal.kaamsathi.company.event.CompanyClosed;
 import com.jobportal.kaamsathi.company.dto.ResponseScore;
 import com.jobportal.kaamsathi.company.event.ResponseScoresUpdated;
 import com.jobportal.kaamsathi.job.entity.Job;
@@ -77,5 +81,29 @@ public class JobLifecycleService {
             }
         }
         return count;
+    }
+
+    // ---- company suspend / close (same transaction as the company change) ----
+
+    /** Company suspended → its jobs disappear from search / job page / apply. Nothing is closed. */
+    @EventListener
+    public void on(CompanySuspended e) {
+        jobRepository.setCompanySuspended(e.companyId(), true);
+    }
+
+    /** Suspension lifted → the same jobs show again (if still ACTIVE and not expired). */
+    @EventListener
+    public void on(CompanyUnsuspended e) {
+        jobRepository.setCompanySuspended(e.companyId(), false);
+    }
+
+    /** Company closed → every ACTIVE job is closed; JobClosed makes the application module close waiting ones. */
+    @EventListener
+    public void on(CompanyClosed e) {
+        Instant now = clock.instant();
+        for (Job job : jobRepository.findByCompanyIdAndStatus(e.companyId(), JobStatus.ACTIVE)) {
+            job.close(now);
+            events.publishEvent(new JobClosed(job.getId(), job.getCompanyId(), job.getTitle()));
+        }
     }
 }

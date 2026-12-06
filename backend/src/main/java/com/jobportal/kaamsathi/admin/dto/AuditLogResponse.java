@@ -17,10 +17,12 @@ public record AuditLogResponse(
         String targetType,      // e.g. COMPANY
         String targetLabel,     // name at that time, e.g. "TechNova Labs"
         int status,
-        Instant createdAt
+        Instant createdAt,
+        String details          // short safe summary, e.g. "PENDING → VERIFIED"; null on old rows
 ) {
     public static AuditLogResponse from(AuditLogEntry e, String adminEmail) {
         return new AuditLogResponse(e.getId(), e.getAdminId(), adminEmail, e.getMethod(), e.getPath(),
-                e.getTargetId(), e.getAction(), e.getTargetType(), e.getTargetLabel(), e.getStatus(), e.getCreatedAt());
+                e.getTargetId(), e.getAction(), e.getTargetType(), e.getTargetLabel(), e.getStatus(), e.getCreatedAt(),
+                e.getDetails());
     }
 }

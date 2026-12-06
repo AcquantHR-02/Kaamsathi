@@ -13,6 +13,7 @@ import java.util.UUID;
 public record UserResponse(
         UUID id,
         String email,
+        String fullName,                  // null only for old accounts that never set it
         Role role,
         UserStatus status,
         UUID photoFileId,                 // null = no profile picture
@@ -24,6 +25,7 @@ public record UserResponse(
         return new UserResponse(
                 user.getId(),
                 user.getEmail(),
+                user.getFullName(),
                 user.getRole(),
                 user.getStatus(),
                 user.getPhotoFileId(),

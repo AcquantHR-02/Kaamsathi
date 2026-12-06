@@ -1,0 +1,30 @@
+$kind: http-request
+description: |-
+  #25: planId + from/to (sent).
+  
+  Expected: 200; every row is that plan; rows carry renewal / reviewedBy / period
+url: '{{baseUrl}}/api/admin/payments?planId={{planId}}&from={{todayIst}}&to={{todayIst}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('todayIst', new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('only that plan, new fields present', () => {
+          pm.expect(body.totalItems).to.be.at.least(1);
+          body.items.forEach(p => {
+              pm.expect(p.plan.id).to.eql(pm.collectionVariables.get('planId'));
+              pm.expect(p).to.include.keys('renewal', 'reviewedBy', 'period');
+          });
+      });
+    language: text/javascript
+order: 18400

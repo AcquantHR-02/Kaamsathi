@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Subscription CANCELLED → no current / next period.
+  
+  Expected: 200 {"free":true,"current":null,"next":null}
+url: '{{baseUrl}}/api/companies/me/subscription'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{lifeOwnerToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('no plan', () => { pm.expect(b.current).to.eql(null); pm.expect(b.next).to.eql(null); });
+    language: text/javascript
+order: 6600

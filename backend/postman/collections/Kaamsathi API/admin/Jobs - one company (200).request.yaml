@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  #25: companyId = the job/ folder's company.
+  
+  Expected: 200 page, every item has that companyId, totalItems >= 1
+url: '{{baseUrl}}/api/admin/jobs?companyId={{jobCompanyId}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('only that company', () => {
+          pm.expect(body.totalItems).to.be.at.least(1);
+          body.items.forEach(j => pm.expect(j.companyId).to.eql(pm.collectionVariables.get('jobCompanyId')));
+      });
+    language: text/javascript
+order: 16600

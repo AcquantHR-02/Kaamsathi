@@ -51,7 +51,7 @@ public class AdminAccountService {
      * then a set-password link (24 h). Opening it (reset-password) sets the password and makes it ACTIVE.
      */
     @Transactional
-    public CreatedAdmin createAdmin(UUID callerId, String rawEmail) {
+    public CreatedAdmin createAdmin(UUID callerId, String rawEmail, String fullName) {
         requireMainAdmin(callerId);
 
         String email = rawEmail.trim().toLowerCase(Locale.ROOT);
@@ -63,6 +63,7 @@ public class AdminAccountService {
         User admin = new User(
                 UUID.randomUUID(),
                 email,
+                fullName.trim(),
                 // nobody knows this password: login fails until the person sets their own from the link
                 passwordEncoder.encode(SecureTokens.newToken()),
                 Role.ADMIN,
@@ -84,7 +85,7 @@ public class AdminAccountService {
     @Transactional(readOnly = true)
     public List<AdminUserSummaryResponse> listAdmins() {
         return userRepository.findByRoleOrderByCreatedAtAsc(Role.ADMIN).stream()
-                .map(u -> AdminUserSummaryResponse.from(u, null, mainAdmin.is(u)))   // mainAdmin flag, no guessing
+                .map(u -> AdminUserSummaryResponse.from(u, null, false, mainAdmin.is(u)))   // mainAdmin flag, no guessing
                 .toList();
     }
 

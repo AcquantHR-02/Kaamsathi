@@ -48,6 +48,9 @@ public class AuditLogEntry {
     @Column(name = "target_label", length = 255)
     private String targetLabel;     // name at that time, e.g. "TechNova Labs"
 
+    @Column(length = 500)
+    private String details;         // V29: "PENDING → VERIFIED · Reason: …"; null = old row / nothing to say
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -55,7 +58,7 @@ public class AuditLogEntry {
     }
 
     public AuditLogEntry(UUID id, UUID adminId, String method, String path, UUID targetId, int status,
-                         String action, String targetType, String targetLabel, Instant now) {
+                         String action, String targetType, String targetLabel, String details, Instant now) {
         this.id = id;
         this.adminId = adminId;
         this.method = method;
@@ -65,6 +68,7 @@ public class AuditLogEntry {
         this.action = action;
         this.targetType = targetType;
         this.targetLabel = targetLabel;
+        this.details = details;
         this.createdAt = now;
     }
 
@@ -77,5 +81,6 @@ public class AuditLogEntry {
     public String getAction() { return action; }
     public String getTargetType() { return targetType; }
     public String getTargetLabel() { return targetLabel; }
+    public String getDetails() { return details; }
     public Instant getCreatedAt() { return createdAt; }
 }

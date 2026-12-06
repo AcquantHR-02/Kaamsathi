@@ -1,0 +1,29 @@
+$kind: http-request
+description: |-
+  CLOSED: live jobs closed (waiting applications closed politely), recruiters removed, plan cancelled.
+  
+  Expected: 200 {"status":"CLOSED","closedAt":"...","statusReason":"Closed by the owner"}
+url: '{{baseUrl}}/api/companies/me/close'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{lifeOwnerToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "password": "secret123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('closed', () => { pm.expect(b.status).to.eql('CLOSED'); pm.expect(b.closedAt).to.be.a('string'); });
+    language: text/javascript
+order: 6200

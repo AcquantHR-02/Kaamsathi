@@ -1,13 +1,19 @@
 package com.jobportal.kaamsathi.payment.service;
 
+import com.jobportal.kaamsathi.file.dto.FileContent;
 import com.jobportal.kaamsathi.auth.service.UserService;
 import com.jobportal.kaamsathi.common.dto.PageResponse;
 import com.jobportal.kaamsathi.common.exception.ApiException;
 import com.jobportal.kaamsathi.common.exception.ErrorCode;
+import com.jobportal.kaamsathi.common.util.IstDateRange;
 import com.jobportal.kaamsathi.common.util.Paging;
+import com.jobportal.kaamsathi.common.dto.NamedRef;
+import com.jobportal.kaamsathi.auth.dto.UserBrief;
+import com.jobportal.kaamsathi.payment.dto.PaymentPeriod;
 import com.jobportal.kaamsathi.company.service.CompanyService;
 import com.jobportal.kaamsathi.file.entity.FileKind;
 import com.jobportal.kaamsathi.file.service.FileService;
+import com.jobportal.kaamsathi.payment.dto.DailyRevenue;
 import com.jobportal.kaamsathi.payment.dto.PaymentRequestResponse;
 import com.jobportal.kaamsathi.payment.dto.SubmitPaymentRequest;
 import com.jobportal.kaamsathi.payment.entity.PaymentRequest;
@@ -28,9 +34,14 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Payments. Owner: send a (fake) payment for a plan + billing history.
@@ -106,7 +117,7 @@ public class PaymentService {
             events.publishEvent(new PaymentApproved(payment.getId(), companyId, plan.getName(),
                     s.getStartsAt(), s.getEndsAt()));
         }
-        return toResponse(payment, plan.getName());
+        return toResponses(List.of(payment), false).getFirst();
     }
 
     // owner's billing history, newest first
@@ -118,11 +129,7 @@ public class PaymentService {
         }
         Page<PaymentRequest> requests =
                 paymentRequestRepository.findByCompanyIdOrderByCreatedAtDesc(companyId, Paging.of(page, size));
-        Map<UUID, String> planNames = planService.namesByIds(
-                requests.getContent().stream().map(PaymentRequest::getPlanId).toList());
-        Map<UUID, String> companyNames = companyService.namesByIds(List.of(companyId));
-        return PageResponse.from(requests, r ->
-                PaymentRequestResponse.from(r, planNames.get(r.getPlanId()), companyNames.get(r.getCompanyId())));
+        return toPage(requests, false);              // owner never sees which admin reviewed
     }
 
     // ---- admin ----
@@ -138,18 +145,20 @@ public class PaymentService {
         return paymentRequestRepository.sumApprovedRupees();
     }
 
+    /** Admin dashboard trends: day → approved payments + rupees, by approval day, in [from, to); offset "+05:30". */
+    @Transactional(readOnly = true)
+    public Map<LocalDate, DailyRevenue> approvedPerDay(Instant from, Instant to, String offset) {
+        Map<LocalDate, DailyRevenue> byDay = new HashMap<>();
+        paymentRequestRepository.approvedPerDay(from, to, offset).forEach(row ->
+                byDay.put(LocalDate.parse(row.getDay()), new DailyRevenue(row.getTotal(), row.getRupees())));
+        return byDay;
+    }
+
     // approval queue: oldest waiting first (first come, first served)
     @Transactional(readOnly = true)
     public List<PaymentRequestResponse> listPending() {
-        List<PaymentRequest> pending =
-                paymentRequestRepository.findByStatusOrderByCreatedAtAsc(PaymentStatus.PENDING_APPROVAL);
-        Map<UUID, String> planNames = planService.namesByIds(
-                pending.stream().map(PaymentRequest::getPlanId).toList());
-        Map<UUID, String> companyNames = companyService.namesByIds(
-                pending.stream().map(PaymentRequest::getCompanyId).toList());     // 1 query for all companies
-        return pending.stream()
-                .map(r -> PaymentRequestResponse.from(r, planNames.get(r.getPlanId()), companyNames.get(r.getCompanyId())))
-                .toList();
+        return toResponses(
+                paymentRequestRepository.findByStatusOrderByCreatedAtAsc(PaymentStatus.PENDING_APPROVAL), true);
     }
 
     @Transactional
@@ -161,7 +170,7 @@ public class PaymentService {
         Subscription subscription = startSubscription(payment, plan, now);
         events.publishEvent(new PaymentApproved(payment.getId(), payment.getCompanyId(), plan.getName(),
                 subscription.getStartsAt(), subscription.getEndsAt()));
-        return toResponse(payment, plan.getName());
+        return toResponses(List.of(payment), true).getFirst();
     }
 
     @Transactional
@@ -171,15 +180,71 @@ public class PaymentService {
         Plan plan = planService.require(payment.getPlanId());
         events.publishEvent(new PaymentRejected(payment.getId(), payment.getCompanyId(), plan.getName(),
                 payment.getRejectionReason()));
-        return toResponse(payment, plan.getName());
+        return toResponses(List.of(payment), true).getFirst();
     }
 
     // ---- helpers ----
 
-    // one payment → reply with plan + company names
-    private PaymentRequestResponse toResponse(PaymentRequest payment, String planName) {
-        String companyName = companyService.namesByIds(List.of(payment.getCompanyId())).get(payment.getCompanyId());
-        return PaymentRequestResponse.from(payment, planName, companyName);
+    private PageResponse<PaymentRequestResponse> toPage(Page<PaymentRequest> page, boolean withReviewer) {
+        List<PaymentRequestResponse> items = toResponses(page.getContent(), withReviewer);
+        return new PageResponse<>(items, page.getNumber(), page.getSize(), page.getTotalElements(),
+                page.getTotalPages());
+    }
+
+    /**
+     * Rows → replies with names, renewal flag, reviewer and plan period. A few batch queries per page
+     * (companies, plans, subscriptions of approved rows, reviewers) + one "latest period" lookup per
+     * company with a waiting payment (at most one waiting payment per company).
+     */
+    private List<PaymentRequestResponse> toResponses(List<PaymentRequest> rows, boolean withReviewer) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, String> companyNames = companyService.namesByIds(
+                rows.stream().map(PaymentRequest::getCompanyId).distinct().toList());
+        Map<UUID, Plan> plans = planService.byIds(rows.stream().map(PaymentRequest::getPlanId).distinct().toList());
+        List<UUID> approvedIds = rows.stream()
+                .filter(r -> r.getStatus() == PaymentStatus.APPROVED).map(PaymentRequest::getId).toList();
+        Map<UUID, Subscription> periods = approvedIds.isEmpty() ? Map.of()
+                : subscriptionRepository.findByPaymentRequestIdIn(approvedIds).stream()
+                        .collect(Collectors.toMap(Subscription::getPaymentRequestId, x -> x));
+        List<UUID> reviewerIds = rows.stream().map(PaymentRequest::getReviewedBy)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<UUID, UserBrief> reviewers = withReviewer && !reviewerIds.isEmpty()
+                ? userService.briefsByIds(reviewerIds) : Map.of();
+        Instant now = clock.instant();
+
+        return rows.stream().map(r -> {
+            Plan plan = plans.get(r.getPlanId());
+            String planName = plan == null ? null : plan.getName();
+            boolean renewal = false;
+            PaymentPeriod period = null;
+            if (r.getStatus() == PaymentStatus.APPROVED) {
+                Subscription s = periods.get(r.getId());
+                if (s != null) {
+                    period = new PaymentPeriod(s.getStartsAt(), s.getEndsAt());
+                    renewal = r.getReviewedAt() != null && s.getStartsAt().isAfter(r.getReviewedAt());
+                }
+            } else if (r.getStatus() == PaymentStatus.PENDING_APPROVAL && plan != null) {
+                Instant start = nextPeriodStart(r.getCompanyId(), now);         // same rule as startSubscription
+                renewal = start.isAfter(now);
+                period = new PaymentPeriod(start, start.plus(Duration.ofDays(plan.getDurationDays())));
+            }
+            // null check first: Map.of() throws on get(null), and a waiting payment has no reviewer
+            UserBrief reviewer = r.getReviewedBy() == null ? null : reviewers.get(r.getReviewedBy());
+            NamedRef reviewedBy = reviewer == null ? null : new NamedRef(reviewer.id(),
+                    reviewer.fullName() != null && !reviewer.fullName().isBlank() ? reviewer.fullName() : reviewer.email());
+            return PaymentRequestResponse.from(r, planName, companyNames.get(r.getCompanyId()),
+                    renewal, reviewedBy, period);
+        }).toList();
+    }
+
+    // a new period starts when the company's LAST period ends (also a queued renewal), or now if none runs
+    private Instant nextPeriodStart(UUID companyId, Instant now) {
+        return subscriptionRepository.findLatest(companyId)
+                .map(Subscription::getEndsAt)
+                .filter(end -> end.isAfter(now))                                // ended already → start now
+                .orElse(now);
     }
 
     // SELECT ... FOR UPDATE: a 2nd admin click waits here, then sees "already reviewed"
@@ -197,10 +262,7 @@ public class PaymentService {
      * (the owner never loses paid days). Limits are COPIED from the plan.
      */
     private Subscription startSubscription(PaymentRequest payment, Plan plan, Instant now) {
-        Instant start = subscriptionRepository.findLatest(payment.getCompanyId())
-                .map(Subscription::getEndsAt)
-                .filter(end -> end.isAfter(now))                                // ended already → start now
-                .orElse(now);
+        Instant start = nextPeriodStart(payment.getCompanyId(), now);
         Instant end = start.plus(Duration.ofDays(plan.getDurationDays()));
 
         Subscription subscription = new Subscription(UUID.randomUUID(), payment.getCompanyId(), plan.getId(),
@@ -221,5 +283,44 @@ public class PaymentService {
                         + " · " + planService.namesByIds(List.of(p.getPlanId())).get(p.getPlanId())
                         + " · Rs " + p.getAmountRupees())
                 .orElse(null);
+    }
+
+    // ---- admin: billing history + screenshot ----
+
+    /**
+     * Admin "Billing history": every payment, newest first. Filters optional (AND): status, company, plan,
+     * sent in [start, end), q = company name OR transaction ID contains (case-insensitive).
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<PaymentRequestResponse> listAll(PaymentStatus status, UUID companyId, UUID planId,
+                                                        IstDateRange sent, String q, Integer page, Integer size) {
+        String text = (q == null || q.isBlank()) ? null : q.trim();
+        List<UUID> nameIds = new ArrayList<>();
+        nameIds.add(new UUID(0, 0));                    // never empty ("IN ()" is not valid SQL)
+        if (text != null) {
+            nameIds.addAll(companyService.idsByNameContaining(text));
+        }
+        Page<PaymentRequest> requests = paymentRequestRepository.search(status, companyId, planId,
+                sent.start(), sent.end(), text, nameIds, Paging.of(page, size));
+        return toPage(requests, true);
+    }
+
+    /** One payment as the admin sees it (renewal, reviewer, period); unknown → 404. */
+    @Transactional(readOnly = true)
+    public PaymentRequestResponse getForAdmin(UUID paymentId) {
+        PaymentRequest payment = paymentRequestRepository.findById(paymentId)
+                .orElseThrow(() -> new ApiException(ErrorCode.PAYMENT_NOT_FOUND));
+        return toResponses(List.of(payment), true).getFirst();
+    }
+
+    /** The payment proof image / pdf the owner sent. Unknown payment → 404; none sent → 404 FILE_NOT_FOUND. */
+    @Transactional(readOnly = true)
+    public FileContent openScreenshot(UUID paymentId) {
+        PaymentRequest payment = paymentRequestRepository.findById(paymentId)
+                .orElseThrow(() -> new ApiException(ErrorCode.PAYMENT_NOT_FOUND));
+        if (payment.getScreenshotFileId() == null) {
+            throw new ApiException(ErrorCode.FILE_NOT_FOUND);
+        }
+        return fileService.open(payment.getScreenshotFileId());
     }
 }

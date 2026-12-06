@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  #25: plan=ACTIVE (running plan, grace days included) and plan=NONE split the list.
+  This request reads ACTIVE; the test fetches NONE + all and checks ACTIVE + NONE = all.
+  
+  Expected: 200 page
+url: '{{baseUrl}}/api/admin/companies?plan=ACTIVE'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const auth = { key: 'Authorization', value: 'Bearer ' + pm.collectionVariables.get('adminAccessToken') };
+      const base = pm.variables.get('baseUrl') + '/api/admin/companies';
+      pm.sendRequest({ url: base + '?plan=NONE', header: [auth] }, (e1, none) => {
+          pm.sendRequest({ url: base, header: [auth] }, (e2, all) => {
+              pm.test('ACTIVE + NONE = all companies', () =>
+                  pm.expect(body.totalItems + none.json().totalItems).to.eql(all.json().totalItems));
+          });
+      });
+    language: text/javascript
+order: 16300

@@ -45,7 +45,7 @@ public class AdminAccountController {
     @PostMapping
     public ResponseEntity<UserResponse> create(@AuthenticationPrincipal Jwt jwt,
                                                @Valid @RequestBody CreateAdminRequest request) {
-        CreatedAdmin created = adminAccountService.createAdmin(UUID.fromString(jwt.getSubject()), request.email());
+        CreatedAdmin created = adminAccountService.createAdmin(UUID.fromString(jwt.getSubject()), request.email(), request.fullName());
         ResponseEntity.BodyBuilder reply = ResponseEntity.status(HttpStatus.CREATED);
         if (exposeTokens) {
             reply.header(DEV_SETUP_TOKEN_HEADER, created.setupToken());

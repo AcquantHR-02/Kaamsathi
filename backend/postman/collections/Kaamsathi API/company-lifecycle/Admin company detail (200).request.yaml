@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Manage page: company (any status) + owner + team + plan + numbers. Saves {{lifeCompanyName}}.
+  
+  Expected: 200 {"id":"{{appCompanyId}}","verifiedAt":"...","owner":{...},"team":[owner, recruiters...],"plan":{"name":"..."},"liveJobs":N,"totalJobsPosted":N,"applicationsLast90Days":N}
+url: '{{baseUrl}}/api/admin/companies/{{appCompanyId}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('flat company fields + verifiedAt', () => { pm.expect(b.id).to.eql(pm.collectionVariables.get('appCompanyId')); pm.expect(b.verifiedAt).to.be.a('string'); });
+      pm.test('team: owner first, has the new recruiter', () => { pm.expect(b.team[0].role).to.eql('COMPANY_OWNER'); pm.expect(b.team.map(u => u.id)).to.include(pm.collectionVariables.get('lifeRecruiterId')); });
+      pm.test('plan running', () => pm.expect(b.plan.name).to.be.a('string'));
+      pm.test('numbers', () => { pm.expect(b.liveJobs).to.be.at.least(1); pm.expect(b.totalJobsPosted).to.be.at.least(b.liveJobs); pm.expect(b.applicationsLast90Days).to.be.at.least(1); });
+      pm.collectionVariables.set('lifeCompanyName', b.name);
+    language: text/javascript
+order: 1300

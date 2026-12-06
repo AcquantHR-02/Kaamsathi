@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Reads stay allowed: the owner sees status + reason.
+  
+  Expected: 200 {"status":"SUSPENDED","statusReason":"Fake job reports"}
+url: '{{baseUrl}}/api/companies/me'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{appOwnerToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('suspended with reason', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('SUSPENDED'); pm.expect(b.statusReason).to.eql('Fake job reports'); });
+    language: text/javascript
+order: 3800

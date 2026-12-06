@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Preview tells the page this email already has an account → ask only for the CURRENT password.
+
+  Expected: 200 {"email":"{{recruiterEmail}}","companyName":"...","existingAccount":true,...}
+url: '{{baseUrl}}/api/auth/invites/{{inviteToken}}'
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('existingAccount true', () => pm.expect(pm.response.json().existingAccount).to.eql(true));
+    language: text/javascript
+order: 14993

@@ -90,6 +90,12 @@ public class IndustryService {
         return IndustryResponse.from(industry);
     }
 
+    /** One item (hidden too); unknown → 404. Used by the admin audit log for "before → after" details. */
+    @Transactional(readOnly = true)
+    public IndustryResponse get(UUID id) {
+        return IndustryResponse.from(find(id));
+    }
+
     private Industry find(UUID id) {
         return industryRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.MASTERDATA_NOT_FOUND));

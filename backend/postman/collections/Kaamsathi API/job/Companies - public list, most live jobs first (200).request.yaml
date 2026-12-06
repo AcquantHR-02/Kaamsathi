@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  #26: GET /api/companies?q=&industryId=&page=&size= (no login, VERIFIED only), most live jobs first, then name.
+  
+  Expected: 200 PageResponse<PublicCompanyResponse>, size max 50
+url: '{{baseUrl}}/api/companies?size=50'
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('sorted by liveJobs desc', () => body.items.forEach((c, i) => { if (i) pm.expect(body.items[i - 1].liveJobs).to.be.at.least(c.liveJobs); }));
+      pm.test('the job/ company is listed', () => pm.expect(body.items.map(c => c.id)).to.include(pm.collectionVariables.get('jobCompanyId')));
+      pm.test('size max 50', () => pm.expect(body.size).to.be.at.most(50));
+    language: text/javascript
+order: 33400

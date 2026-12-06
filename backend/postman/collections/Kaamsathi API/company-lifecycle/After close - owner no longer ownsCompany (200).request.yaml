@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Admin Users list: owner of a CLOSED company has ownsCompany false (Delete button enabled).
+  
+  Expected: 200 items[0] {"role":"COMPANY_OWNER","ownsCompany":false}
+url: '{{baseUrl}}/api/admin/users?q={{lifeRecruiterEmail}}'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const u = pm.response.json().items[0];
+      pm.test('owner, but no running company', () => { pm.expect(u.role).to.eql('COMPANY_OWNER'); pm.expect(u.ownsCompany).to.eql(false); });
+    language: text/javascript
+order: 6750

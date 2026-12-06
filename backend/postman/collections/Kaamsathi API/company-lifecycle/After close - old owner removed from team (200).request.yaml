@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Old owner (a recruiter now) was removed: no companyId in the token.
+  
+  Expected: 200 token without companyId
+url: '{{baseUrl}}/api/auth/login'
+method: POST
+auth:
+  type: noauth
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{appOwnerEmail}}",
+      "password": "secret123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const p = JSON.parse(atob(pm.response.json().accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      pm.test('no company', () => pm.expect(p).to.not.have.property('companyId'));
+    language: text/javascript
+order: 6700

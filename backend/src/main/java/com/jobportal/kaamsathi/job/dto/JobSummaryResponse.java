@@ -15,7 +15,7 @@ import java.util.UUID;
 public record JobSummaryResponse(
         UUID id,
         String title,
-        NamedRef company,
+        CompanyRef company,         // {id, name, logoFileId} (logo #26; null = initials)
         EmployerScore employerScore,  // "Replies to X% within 4 days" or "New employer"
         NamedRef category,
         NamedRef city,              // null for REMOTE; name like "Pune, Maharashtra"

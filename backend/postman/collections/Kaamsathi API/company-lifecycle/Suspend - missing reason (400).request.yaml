@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Reason is required (the team sees it).
+  
+  Expected: 400 VALIDATION_FAILED
+url: '{{baseUrl}}/api/admin/companies/{{appCompanyId}}/suspend'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+      pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));
+    language: text/javascript
+order: 3000

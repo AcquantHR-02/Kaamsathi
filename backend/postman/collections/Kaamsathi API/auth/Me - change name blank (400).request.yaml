@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  A name is required.
+  
+  Expected: 400 VALIDATION_FAILED "fullName: fullName is required"
+url: '{{baseUrl}}/api/auth/me'
+method: PUT
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{accessToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "   "
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+      pm.test('fullName error', () => pm.expect(pm.response.json().message).to.include('fullName'));
+    language: text/javascript
+order: 11600

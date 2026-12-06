@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Page of VERIFIED companies, newest first.
+  
+  Expected: 200 {"items":[{"id":"{{appCompanyId}}","status":"VERIFIED",...}],"page":0,...}
+url: '{{baseUrl}}/api/admin/companies?status=VERIFIED&size=50'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const b = pm.response.json();
+      pm.test('only VERIFIED', () => b.items.forEach(c => pm.expect(c.status).to.eql('VERIFIED')));
+      pm.test('contains our company', () => pm.expect(b.items.map(c => c.id)).to.include(pm.collectionVariables.get('appCompanyId')));
+    language: text/javascript
+order: 2200

@@ -1,0 +1,38 @@
+$kind: http-request
+description: |-
+  Posting is blocked forever.
+  
+  Expected: 409 COMPANY_CLOSED
+url: '{{baseUrl}}/api/jobs'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{lifeOwnerToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Lifecycle Test Developer",
+      "description": "Should not be posted.",
+      "categoryId": "{{appCategoryId}}",
+      "cityId": "{{appCityId}}",
+      "workMode": "ONSITE",
+      "jobType": "FULL_TIME",
+      "experienceMin": 0,
+      "experienceMax": 3,
+      "skillIds": [
+        "{{appSkillId}}"
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+      pm.test('code COMPANY_CLOSED', () => pm.expect(pm.response.json().code).to.eql('COMPANY_CLOSED'));
+    language: text/javascript
+order: 6500

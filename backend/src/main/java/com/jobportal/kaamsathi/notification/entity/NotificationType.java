@@ -6,6 +6,9 @@ package com.jobportal.kaamsathi.notification.entity;
 public enum NotificationType {
     COMPANY_VERIFIED,
     COMPANY_REJECTED,
+    COMPANY_SUSPENDED,
+    COMPANY_UNSUSPENDED,
+    COMPANY_CLOSED,
     APPLICATION_SUBMITTED,       // to the company: new applicant
     APPLICATION_STATUS_CHANGED,  // to the seeker
     APPLICATION_AUTO_CLOSED,     // to the seeker: 14 days, no reply

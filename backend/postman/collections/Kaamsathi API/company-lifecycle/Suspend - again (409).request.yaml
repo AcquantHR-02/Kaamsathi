@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Only a VERIFIED company can be suspended.
+  
+  Expected: 409 COMPANY_INVALID_STATE
+url: '{{baseUrl}}/api/admin/companies/{{appCompanyId}}/suspend'
+method: POST
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Again"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+      pm.test('code COMPANY_INVALID_STATE', () => pm.expect(pm.response.json().code).to.eql('COMPANY_INVALID_STATE'));
+    language: text/javascript
+order: 3300

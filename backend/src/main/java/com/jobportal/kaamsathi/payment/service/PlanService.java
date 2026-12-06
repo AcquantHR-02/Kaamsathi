@@ -119,6 +119,19 @@ public class PlanService {
                 .collect(Collectors.toMap(Plan::getId, Plan::getName));
     }
 
+    // id → plan for lists (payment rows need durationDays for "what approving now would give"); hidden too
+    @Transactional(readOnly = true)
+    Map<UUID, Plan> byIds(Collection<UUID> ids) {
+        return planRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Plan::getId, p -> p));
+    }
+
+    /** One item (hidden too); unknown → 404. Used by the admin audit log for "before → after" details. */
+    @Transactional(readOnly = true)
+    public PlanResponse get(UUID id) {
+        return PlanResponse.from(find(id));
+    }
+
     private Plan find(UUID id) {
         return planRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.PLAN_NOT_FOUND));

@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  The company stays (history) with ownerId null.
+  
+  Expected: 200 items include {"id":"{{appCompanyId}}","status":"CLOSED","ownerId":null}
+url: '{{baseUrl}}/api/admin/companies?status=CLOSED&size=50'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const c = pm.response.json().items.find(i => i.id === pm.collectionVariables.get('appCompanyId'));
+      pm.test('closed company kept, no owner', () => { pm.expect(c).to.not.be.undefined; pm.expect(c.ownerId).to.eql(null); });
+    language: text/javascript
+order: 6900

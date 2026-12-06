@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Expected: 400 VALIDATION_FAILED
+url: '{{baseUrl}}/api/jobs/facets?workMode=SPACE'
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 VALIDATION_FAILED', () => {
+          pm.response.to.have.status(400);
+          pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED');
+      });
+    language: text/javascript
+order: 33300

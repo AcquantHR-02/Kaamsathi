@@ -9,6 +9,7 @@ import com.jobportal.kaamsathi.common.util.Paging;
 import com.jobportal.kaamsathi.company.service.CompanyService;
 import com.jobportal.kaamsathi.job.dto.JobDetailResponse;
 import com.jobportal.kaamsathi.job.dto.JobSearchFilter;
+import com.jobportal.kaamsathi.job.dto.CompanyRef;
 import com.jobportal.kaamsathi.job.dto.JobSummaryResponse;
 import com.jobportal.kaamsathi.job.entity.Job;
 import com.jobportal.kaamsathi.job.entity.JobStatus;
@@ -63,6 +64,7 @@ public class JobSearchService {
     public PageResponse<JobSummaryResponse> search(JobSearchFilter f) {
         Page<Job> jobs = jobRepository.search(
                 toBooleanQuery(f.q()),
+                str(f.companyId()),
                 str(f.cityId()), str(f.categoryId()), str(f.skillId()),
                 f.workMode() == null ? null : f.workMode().name(),
                 f.jobType() == null ? null : f.jobType().name(),
@@ -74,11 +76,11 @@ public class JobSearchService {
         return PageResponse.from(jobs, job -> toSummary(job, names));
     }
 
-    // public job page. Closed / expired / blocked / unknown → 404 (same answer for all).
+    // public job page. Closed / expired / blocked / company suspended / unknown → 404 (same answer for all).
     @Transactional(readOnly = true)
     public JobDetailResponse getPublic(UUID jobId) {
         Instant now = clock.instant();
-        Job job = jobRepository.findByIdAndStatusAndExpiresAtAfter(jobId, JobStatus.ACTIVE, now)
+        Job job = jobRepository.findByIdAndStatusAndExpiresAtAfterAndCompanySuspendedFalse(jobId, JobStatus.ACTIVE, now)
                 .orElseThrow(() -> new ApiException(ErrorCode.JOB_NOT_FOUND));
         return new JobDetailResponse(toSummary(job, loadNames(List.of(job))), job.getDescription());
     }
@@ -124,6 +126,7 @@ public class JobSearchService {
         Set<UUID> skillIds = jobs.stream().flatMap(j -> j.getSkillIds().stream()).collect(Collectors.toSet());
         return new Names(
                 companyService.namesByIds(companyIds),
+                companyService.logosByIds(companyIds),
                 companyService.scoresByIds(companyIds),
                 categoryService.namesByIds(categoryIds),
                 cityService.labelsByIds(cityIds),
@@ -138,7 +141,7 @@ public class JobSearchService {
         return new JobSummaryResponse(
                 j.getId(),
                 j.getTitle(),
-                new NamedRef(j.getCompanyId(), n.companies().get(j.getCompanyId())),
+                new CompanyRef(j.getCompanyId(), n.companies().get(j.getCompanyId()), n.logos().get(j.getCompanyId())),
                 n.scores().getOrDefault(j.getCompanyId(), EmployerScore.of(null, 0)),
                 new NamedRef(j.getCategoryId(), n.categories().get(j.getCategoryId())),
                 j.getCityId() == null ? null : new NamedRef(j.getCityId(), n.cities().get(j.getCityId())),
@@ -158,7 +161,7 @@ public class JobSearchService {
     }
 
     // the id → name maps (+ company score badges) for one page
-    private record Names(Map<UUID, String> companies, Map<UUID, EmployerScore> scores, Map<UUID, String> categories,
+    private record Names(Map<UUID, String> companies, Map<UUID, UUID> logos, Map<UUID, EmployerScore> scores, Map<UUID, String> categories,
                          Map<UUID, String> cities, Map<UUID, String> skills) {
     }
 }

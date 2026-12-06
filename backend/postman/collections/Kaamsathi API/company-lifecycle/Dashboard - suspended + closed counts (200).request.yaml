@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Company counts include suspended and closed.
+  
+  Expected: 200 {"companies":{"suspended":N,"closed":N≥1,...}}
+url: '{{baseUrl}}/api/admin/dashboard'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const c = pm.response.json().companies;
+      pm.test('new counts', () => { pm.expect(c.suspended).to.be.a('number'); pm.expect(c.closed).to.be.at.least(1); });
+    language: text/javascript
+order: 7000

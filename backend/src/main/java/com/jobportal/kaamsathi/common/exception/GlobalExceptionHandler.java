@@ -84,6 +84,10 @@ public class GlobalExceptionHandler {
             long seconds = Math.max(1, Duration.between(Instant.now(clock), until).toSeconds());
             reply.header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds));
         }
+        // rate limited → same header, from details.retryAfterSeconds
+        if (ex.getDetails() != null && ex.getDetails().get("retryAfterSeconds") instanceof Long seconds) {
+            reply.header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds));
+        }
         return reply.body(body);
     }
 

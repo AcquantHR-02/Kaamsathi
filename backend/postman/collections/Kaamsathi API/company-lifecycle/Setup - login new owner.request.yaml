@@ -1,0 +1,29 @@
+$kind: http-request
+description: |-
+  New owner logs in [lifeOwnerToken].
+  
+  Expected: 200 token role COMPANY_OWNER
+url: '{{baseUrl}}/api/auth/login'
+method: POST
+auth:
+  type: noauth
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{lifeRecruiterEmail}}",
+      "password": "secret123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const t = pm.response.json().accessToken;
+      const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      pm.test('role COMPANY_OWNER', () => pm.expect(p.role).to.eql('COMPANY_OWNER'));
+      pm.collectionVariables.set('lifeOwnerToken', t);
+    language: text/javascript
+order: 5300

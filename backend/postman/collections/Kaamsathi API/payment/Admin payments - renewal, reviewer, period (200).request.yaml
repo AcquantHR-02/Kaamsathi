@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  #22: the renewal paid earlier in this folder (paymentId3) was approved while a plan still ran.
+  
+  Expected: 200; that row: renewal true, reviewedBy {id, name}, period.startsAt = the old plan's end (subEndsAt)
+url: '{{baseUrl}}/api/admin/payments?companyId={{appCompanyId}}&status=APPROVED'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminAccessToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const row = body.items.find(p => p.id === pm.collectionVariables.get('paymentId3'));
+      pm.test('renewal row found', () => pm.expect(row).to.be.an('object'));
+      pm.test('renewal true, period starts when the old plan ends', () => {
+          pm.expect(row.renewal).to.eql(true);
+          pm.expect(Date.parse(row.period.startsAt)).to.eql(Date.parse(pm.collectionVariables.get('subEndsAt')));
+          pm.expect(Date.parse(row.period.endsAt)).to.be.above(Date.parse(row.period.startsAt));
+      });
+      pm.test('reviewedBy has a name', () => pm.expect(row.reviewedBy.name).to.be.a('string').and.not.empty);
+      pm.collectionVariables.set('searchTxn', row.transactionId);
+    language: text/javascript
+order: 18200

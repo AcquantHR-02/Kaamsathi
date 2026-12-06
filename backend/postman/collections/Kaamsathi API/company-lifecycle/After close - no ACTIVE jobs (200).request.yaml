@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Every live job was closed.
+  
+  Expected: 200 no job with status ACTIVE
+url: '{{baseUrl}}/api/jobs/mine'
+method: GET
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{lifeOwnerToken}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('none ACTIVE', () => pm.expect(pm.response.json().filter(j => j.status === 'ACTIVE').length).to.eql(0));
+    language: text/javascript
+order: 6400

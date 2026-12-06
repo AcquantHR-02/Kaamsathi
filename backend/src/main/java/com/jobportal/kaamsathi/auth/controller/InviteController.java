@@ -59,7 +59,7 @@ public class InviteController {
     @PostMapping("/accept")
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse accept(@Valid @RequestBody AcceptInviteRequest request) {
-        return inviteService.accept(request.token(), request.password());
+        return inviteService.accept(request.token(), request.fullName(), request.password());
     }
 
     /** GET /api/auth/invites/{token} → 200 preview (public); bad / used / expired → 400 INVALID_LINK. */

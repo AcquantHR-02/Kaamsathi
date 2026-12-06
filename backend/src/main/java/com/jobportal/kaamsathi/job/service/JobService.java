@@ -2,6 +2,7 @@ package com.jobportal.kaamsathi.job.service;
 
 import com.jobportal.kaamsathi.company.service.LiveJobCounter;
 import java.util.stream.Collectors;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Collection;
 import com.jobportal.kaamsathi.auth.service.UserService;
@@ -144,6 +145,7 @@ public class JobService implements LiveJobCounter {
     @Transactional
     public JobResponse update(UUID userId, UUID jobId, JobRequest request) {
         Job job = findOwnJob(userId, jobId);
+        companyService.requireActive(job.getCompanyId());   // suspended / closed company = read-only
         if (!job.isActive() && !job.isClosed()) {
             throw new ApiException(ErrorCode.JOB_INVALID_STATE, "Only an active or closed job can be edited");
         }
@@ -170,6 +172,7 @@ public class JobService implements LiveJobCounter {
     @Transactional
     public JobResponse close(UUID userId, UUID jobId) {
         Job job = findOwnJob(userId, jobId);
+        companyService.requireActive(job.getCompanyId());
         if (!job.isActive()) {
             throw new ApiException(ErrorCode.JOB_INVALID_STATE, "Only an active job can be closed");
         }
@@ -182,6 +185,7 @@ public class JobService implements LiveJobCounter {
     @Transactional
     public JobResponse reopen(UUID userId, UUID jobId) {
         Job job = findOwnJob(userId, jobId);
+        companyService.requireActive(job.getCompanyId());
         Instant now = clock.instant();
         if (!job.isClosed()) {
             throw new ApiException(ErrorCode.JOB_INVALID_STATE, "Only a closed job can be reopened");
@@ -258,5 +262,19 @@ public class JobService implements LiveJobCounter {
     @Transactional(readOnly = true)
     public long countLiveJobs(UUID companyId) {
         return jobRepository.countByCompanyIdAndStatusAndExpiresAtAfter(companyId, JobStatus.ACTIVE, clock.instant());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> liveJobsPerCompany() {
+        Map<UUID, Long> counts = new HashMap<>();
+        jobRepository.countLivePerCompany(clock.instant()).forEach(r -> counts.put(r.getCompanyId(), r.getTotal()));
+        return counts;
+    }
+
+    /** admin company page: every job the company ever posted (any status) */
+    @Transactional(readOnly = true)
+    public long countAllByCompany(UUID companyId) {
+        return jobRepository.countByCompanyId(companyId);
     }
 }

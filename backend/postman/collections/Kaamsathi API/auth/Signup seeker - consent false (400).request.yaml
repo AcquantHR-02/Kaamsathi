@@ -13,6 +13,7 @@ body:
   type: json
   content: |-
     {
+      "fullName": "Test User",
       "email": "noconsent@test.com",
       "password": "secret123",
       "consent": false

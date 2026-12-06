@@ -1,5 +1,7 @@
 package com.jobportal.kaamsathi.auth.controller;
 
+import org.springframework.web.bind.annotation.PutMapping;
+import com.jobportal.kaamsathi.auth.dto.UpdateMeRequest;
 import org.springframework.web.bind.annotation.PathVariable;
 import com.jobportal.kaamsathi.auth.dto.ResetPreviewResponse;
 import com.jobportal.kaamsathi.auth.dto.DeleteAccountRequest;
@@ -137,6 +139,12 @@ public class AuthController {
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         UUID userId = UUID.fromString(jwt.getSubject());   // "sub" claim = user id
         return userService.getById(userId);
+    }
+
+    /** PUT /api/auth/me {"fullName"} → 200 + me (any role) */
+    @PutMapping("/me")
+    public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateMeRequest request) {
+        return userService.rename(UUID.fromString(jwt.getSubject()), request.fullName());
     }
 
     /** DELETE /api/auth/me → 204; deletes MY account (needs token + password again) */
